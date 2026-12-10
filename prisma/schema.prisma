@@ -1,0 +1,312 @@
+// Local dev uses SQLite for zero-setup execution.
+// Production deployment: change provider to "postgresql" and point DATABASE_URL to PostgreSQL.
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model InstitutionSetting {
+  id                  String   @id @default("default")
+  name                String
+  tagline             String
+  npsn                String
+  accreditation       String
+  accreditationNumber String
+  operationalPermit   String
+  dapodikStatus       String
+  principalName       String
+  address             String
+  phone               String
+  whatsapp            String
+  email               String
+  serviceHours        String
+  vision              String
+  mission             String
+  updatedAt           DateTime @updatedAt
+}
+
+model User {
+  id           String          @id @default(cuid())
+  email        String          @unique
+  name         String
+  passwordHash String
+  role         String // WARGA_BELAJAR | TUTOR | ADMIN | KEPALA_PKBM
+  phone        String?
+  isActive     Boolean         @default(true)
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+
+  studentProfile StudentProfile?
+  tutorProfile   TutorProfile?
+}
+
+model AcademicYear {
+  id         String      @id @default(cuid())
+  name       String // e.g. "2026/2027"
+  semester   String // "GANJIL" | "GENAP"
+  isActive   Boolean     @default(false)
+  classrooms Classroom[]
+}
+
+model Program {
+  id              String      @id @default(cuid())
+  code            String      @unique // PAKET_B | PAKET_C (extensible: PAKET_A, VOKASI)
+  name            String
+  equivalentLevel String
+  phases          String
+  jpMinutes       Int
+  description     String
+  scheduleSummary String
+  registrationFee Int
+  monthlyFee      Int
+  isActive        Boolean     @default(true)
+  subjects        Subject[]
+  classrooms      Classroom[]
+}
+
+model Subject {
+  id          String               @id @default(cuid())
+  programId   String
+  code        String               @unique
+  name        String
+  phase       String // D | E | F
+  category    String // UMUM | PEMBERDAYAAN_P5
+  targetSkk   Int
+  description String
+  program     Program              @relation(fields: [programId], references: [id], onDelete: Cascade)
+  assignments TeachingAssignment[]
+}
+
+model TutorProfile {
+  id               String               @id @default(cuid())
+  userId           String               @unique
+  nuptk            String?
+  education        String
+  specialization   String
+  bio              String
+  user             User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  waliClassrooms   Classroom[]          @relation("WaliRombel")
+  teachingSubjects TeachingAssignment[]
+}
+
+model StudentProfile {
+  id          String           @id @default(cuid())
+  userId      String           @unique
+  nisn        String           @unique
+  nik         String
+  birthPlace  String
+  birthDate   String
+  motherName  String
+  address     String
+  fundingType String // BOP_GRATIS | MANDIRI_BERBAYAR
+  status      String           @default("AKTIF") // AKTIF | MUTASI | LULUS
+  user        User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  enrollments Enrollment[]
+  progress    ModuleProgress[]
+  attendances Attendance[]
+  invoices    Invoice[]
+}
+
+model Classroom {
+  id                  String               @id @default(cuid())
+  academicYearId      String
+  programId           String
+  name                String
+  phase               String
+  gradeLevel          Int
+  waliTutorId         String?
+  academicYear        AcademicYear         @relation(fields: [academicYearId], references: [id], onDelete: Cascade)
+  program             Program              @relation(fields: [programId], references: [id], onDelete: Cascade)
+  waliTutor           TutorProfile?        @relation("WaliRombel", fields: [waliTutorId], references: [id])
+  enrollments         Enrollment[]
+  teachingAssignments TeachingAssignment[]
+}
+
+model Enrollment {
+  id          String         @id @default(cuid())
+  studentId   String
+  classroomId String
+  status      String         @default("AKTIF")
+  student     StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  classroom   Classroom      @relation(fields: [classroomId], references: [id], onDelete: Cascade)
+
+  @@unique([studentId, classroomId])
+}
+
+model TeachingAssignment {
+  id          String           @id @default(cuid())
+  classroomId String
+  subjectId   String
+  tutorId     String
+  classroom   Classroom        @relation(fields: [classroomId], references: [id], onDelete: Cascade)
+  subject     Subject          @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  tutor       TutorProfile     @relation(fields: [tutorId], references: [id], onDelete: Cascade)
+  modules     LearningModule[]
+  sessions    ClassSession[]
+
+  @@unique([classroomId, subjectId])
+}
+
+model LearningModule {
+  id                   String             @id @default(cuid())
+  teachingAssignmentId String
+  title                String
+  summary              String
+  content              String
+  videoUrl             String?
+  attachmentName       String?
+  estimatedJp          Int                @default(3)
+  orderIndex           Int                @default(1)
+  isPublished          Boolean            @default(true)
+  teachingAssignment   TeachingAssignment @relation(fields: [teachingAssignmentId], references: [id], onDelete: Cascade)
+  progress             ModuleProgress[]
+}
+
+model ModuleProgress {
+  id          String         @id @default(cuid())
+  moduleId    String
+  studentId   String
+  completedAt DateTime       @default(now())
+  module      LearningModule @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  student     StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([moduleId, studentId])
+}
+
+model ClassSession {
+  id                   String             @id @default(cuid())
+  teachingAssignmentId String
+  title                String
+  mode                 String // TATAP_MUKA | TUTORIAL | MANDIRI
+  durationJp           Int                @default(2)
+  scheduledAt          DateTime
+  meetingUrl           String?
+  attendanceCode       String?
+  teachingAssignment   TeachingAssignment @relation(fields: [teachingAssignmentId], references: [id], onDelete: Cascade)
+  attendances          Attendance[]
+}
+
+model Attendance {
+  id          String         @id @default(cuid())
+  sessionId   String
+  studentId   String
+  status      String // HADIR | IZIN | SAKIT | ALPHA
+  checkedInAt DateTime       @default(now())
+  session     ClassSession   @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  student     StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([sessionId, studentId])
+}
+
+model PpdbWave {
+  id           String            @id @default(cuid())
+  name         String
+  academicYear String
+  startDate    String
+  endDate      String
+  quota        Int               @default(100)
+  isOpen       Boolean           @default(true)
+  announcement String?
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+  applications PpdbApplication[]
+}
+
+model PpdbApplication {
+  id                 String         @id @default(cuid())
+  regCode            String         @unique
+  waveId             String?
+  fullName           String
+  nik                String
+  nisn               String?
+  birthPlace         String
+  birthDate          String
+  motherName         String
+  phone              String
+  email              String?
+  address            String
+  guardianName       String?
+  guardianPhone      String?
+  occupation         String?
+  programCode        String // PAKET_B | PAKET_C
+  entryType          String // BARU | PINDAHAN
+  fundingRequest     String // BOP_GRATIS | MANDIRI_BERBAYAR
+  previousSchool     String
+  documentsSummary   String
+  status             String         @default("BARU") // BARU | PERLU_PERBAIKAN | TERVERIFIKASI | DITERIMA | DITOLAK
+  reviewNotes        String?
+  convertedStudentId String?        @unique
+  convertedAt        DateTime?
+  createdAt          DateTime       @default(now())
+  updatedAt          DateTime       @updatedAt
+  wave               PpdbWave?      @relation(fields: [waveId], references: [id], onDelete: SetNull)
+  documents          PpdbDocument[]
+}
+
+model PpdbDocument {
+  id            String          @id @default(cuid())
+  applicationId String
+  docType       String // IJAZAH | KK | AKTA | KTP | FOTO | RAPOR_MUTASI
+  fileKey       String
+  fileName      String
+  mimeType      String
+  sizeBytes     Int
+  status        String          @default("PENDING") // PENDING | VALID | NEEDS_REVISION
+  reviewNote    String?
+  uploadedAt    DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+  application   PpdbApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  @@unique([applicationId, docType])
+}
+
+model Invoice {
+  id        String         @id @default(cuid())
+  studentId String
+  title     String
+  period    String
+  amount    Int
+  status    String // UNPAID | WAITING_VERIFICATION | PAID | WAIVED_BOP
+  proofNote String?
+  paidAt    DateTime?
+  createdAt DateTime       @default(now())
+  student   StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
+}
+
+model DigitalDocument {
+  id             String    @id @default(cuid())
+  docType        String // SURAT_AKTIF | RAPOR | SKL | SERTIFIKAT
+  docNumber      String    @unique
+  verifyCode     String    @unique
+  title          String
+  recipientName  String
+  recipientNisn  String
+  programName    String
+  academicPeriod String
+  status         String    @default("PENDING_APPROVAL") // PENDING_APPROVAL | VALID | REVOKED
+  approvedBy     String?
+  approvedAt     DateTime?
+  createdAt      DateTime  @default(now())
+}
+
+model NewsPost {
+  id          String   @id @default(cuid())
+  slug        String   @unique
+  title       String
+  category    String // PENGUMUMAN | BERITA | KEGIATAN_P5
+  excerpt     String
+  content     String
+  isPublished Boolean  @default(true)
+  publishedAt DateTime @default(now())
+}
+
+model FaqItem {
+  id         String @id @default(cuid())
+  question   String
+  answer     String
+  orderIndex Int    @default(1)
+}

@@ -1,0 +1,17 @@
+{
+  "name": "PKBM Tunas Mandiri — Web & LMS Kesetaraan",
+  "short_name": "PKBM Tunas",
+  "description": "Platform Website Lembaga & LMS Pendidikan Kesetaraan Paket B (SMP) dan Paket C (SMA) berbasis Kurikulum Merdeka.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F8FAFC",
+  "theme_color": "#1E3A8A",
+  "lang": "id-ID",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}
