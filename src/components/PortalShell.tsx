@@ -15,6 +15,7 @@ import {
   Wallet,
   FileCheck2,
   Users,
+  MonitorCheck,
 } from "lucide-react";
 
 export type PortalIconName =
@@ -26,7 +27,8 @@ export type PortalIconName =
   | "calendar"
   | "wallet"
   | "check"
-  | "users";
+  | "users"
+  | "cbt";
 
 export interface PortalNavItem {
   id: string;
@@ -48,6 +50,7 @@ const ICONS: Record<PortalIconName, React.ComponentType<{ className?: string }>>
   wallet: Wallet,
   check: FileCheck2,
   users: Users,
+  cbt: MonitorCheck,
 };
 
 export function PortalShell({
@@ -177,17 +180,21 @@ export function PortalShell({
         <main className="min-w-0 space-y-6">{children}</main>
       </div>
 
-      {/* Mobile-First Bottom Navigation Bar (44px+ touch targets) */}
+      {/* Mobile-First Bottom Navigation Bar (up to 5 items per PRD §6.1, 44px+ touch targets) */}
       <nav
-        className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white px-2 py-1.5 shadow-sm lg:hidden"
+        className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white px-1.5 py-1.5 shadow-sm lg:hidden"
         aria-label="Navigasi bawah mobile"
       >
         <div
           className={`mx-auto grid max-w-lg gap-1 ${
-            navItems.length >= 4 ? "grid-cols-4" : "grid-cols-3"
+            navItems.length >= 5
+              ? "grid-cols-5"
+              : navItems.length === 4
+                ? "grid-cols-4"
+                : "grid-cols-3"
           }`}
         >
-          {navItems.slice(0, 4).map((item) => {
+          {navItems.slice(0, 5).map((item) => {
             const isActive = checkActive(item);
             const Icon = item.icon ? ICONS[item.icon] : null;
             const className = `relative flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-xl px-1 text-center text-[11px] font-semibold transition ${

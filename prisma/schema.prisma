@@ -42,6 +42,7 @@ model User {
 
   studentProfile StudentProfile?
   tutorProfile   TutorProfile?
+  forumPosts     ForumPost[]
 }
 
 model AcademicYear {
@@ -78,7 +79,8 @@ model Subject {
   targetSkk   Int
   description String
   program     Program              @relation(fields: [programId], references: [id], onDelete: Cascade)
-  assignments TeachingAssignment[]
+  assignments        TeachingAssignment[]
+  questionBankItems  QuestionBankItem[]
 }
 
 model TutorProfile {
@@ -91,6 +93,7 @@ model TutorProfile {
   user             User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
   waliClassrooms   Classroom[]          @relation("WaliRombel")
   teachingSubjects TeachingAssignment[]
+  questionsCreated QuestionBankItem[]
 }
 
 model StudentProfile {
@@ -108,7 +111,9 @@ model StudentProfile {
   enrollments Enrollment[]
   progress    ModuleProgress[]
   attendances Attendance[]
-  invoices    Invoice[]
+  invoices     Invoice[]
+  submissions  AssignmentSubmission[]
+  examAttempts ExamAttempt[]
 }
 
 model Classroom {
@@ -147,6 +152,9 @@ model TeachingAssignment {
   tutor       TutorProfile     @relation(fields: [tutorId], references: [id], onDelete: Cascade)
   modules     LearningModule[]
   sessions    ClassSession[]
+  assignments Assignment[]
+  forumPosts  ForumPost[]
+  exams       Exam[]
 
   @@unique([classroomId, subjectId])
 }
@@ -159,11 +167,13 @@ model LearningModule {
   content              String
   videoUrl             String?
   attachmentName       String?
+  attachmentKey        String?
   estimatedJp          Int                @default(3)
   orderIndex           Int                @default(1)
   isPublished          Boolean            @default(true)
   teachingAssignment   TeachingAssignment @relation(fields: [teachingAssignmentId], references: [id], onDelete: Cascade)
   progress             ModuleProgress[]
+  forumPosts           ForumPost[]
 }
 
 model ModuleProgress {
@@ -186,6 +196,8 @@ model ClassSession {
   scheduledAt          DateTime
   meetingUrl           String?
   attendanceCode       String?
+  codeExpiresAt        DateTime?
+  notes                String?
   teachingAssignment   TeachingAssignment @relation(fields: [teachingAssignmentId], references: [id], onDelete: Cascade)
   attendances          Attendance[]
 }
@@ -200,6 +212,143 @@ model Attendance {
   student     StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
 
   @@unique([sessionId, studentId])
+}
+
+model Assignment {
+  id                   String                 @id @default(cuid())
+  teachingAssignmentId String
+  type                 String                 @default("TUGAS") // TUGAS | PROJEK_P5
+  title                String
+  description          String
+  dueAt                DateTime
+  maxScore             Int                    @default(100)
+  createdAt            DateTime               @default(now())
+  updatedAt            DateTime               @updatedAt
+  teachingAssignment   TeachingAssignment     @relation(fields: [teachingAssignmentId], references: [id], onDelete: Cascade)
+  submissions          AssignmentSubmission[]
+}
+
+model AssignmentSubmission {
+  id           String         @id @default(cuid())
+  assignmentId String
+  studentId    String
+  answerText   String?
+  fileKey      String?
+  fileName     String?
+  mimeType     String?
+  sizeBytes    Int?
+  score        Int?
+  feedback     String?
+  submittedAt  DateTime       @default(now())
+  gradedAt     DateTime?
+  assignment   Assignment     @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  student      StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([assignmentId, studentId])
+}
+
+model ForumPost {
+  id                   String             @id @default(cuid())
+  teachingAssignmentId String
+  moduleId             String?
+  parentId             String?
+  authorId             String
+  content              String
+  createdAt            DateTime           @default(now())
+  teachingAssignment   TeachingAssignment @relation(fields: [teachingAssignmentId], references: [id], onDelete: Cascade)
+  module               LearningModule?    @relation(fields: [moduleId], references: [id], onDelete: SetNull)
+  author               User               @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  parent               ForumPost?         @relation("ForumThread", fields: [parentId], references: [id], onDelete: Cascade)
+  replies              ForumPost[]        @relation("ForumThread")
+}
+
+model QuestionBankItem {
+  id                String         @id @default(cuid())
+  subjectId         String
+  createdByTutorId  String?
+  type              String // PG | PG_KOMPLEKS | ISIAN_SINGKAT | ESAI
+  difficulty        String         @default("SEDANG") // MUDAH | SEDANG | SULIT
+  prompt            String
+  optionsJson       String? // JSON Array<{ key: string; text: string }>
+  correctAnswerJson String // JSON: "A" | ["A","C"] | "jawaban1|jawaban2" | "rubrik esai"
+  points            Int            @default(10)
+  explanation       String?
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+  subject           Subject        @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  createdByTutor    TutorProfile?  @relation(fields: [createdByTutorId], references: [id], onDelete: SetNull)
+  examQuestions     ExamQuestion[]
+  examAnswers       ExamAnswer[]
+}
+
+model Exam {
+  id                   String             @id @default(cuid())
+  teachingAssignmentId String
+  category             String             @default("KUIS_MODUL") // KUIS_MODUL | PTS | PAS | TRYOUT_UPK
+  title                String
+  description          String
+  durationMinutes      Int                @default(60)
+  startAt              DateTime
+  endAt                DateTime
+  accessToken          String?
+  shuffleQuestions     Boolean            @default(true)
+  shuffleOptions       Boolean            @default(true)
+  maxTabSwitches       Int                @default(3)
+  showScore            Boolean            @default(true)
+  isPublished          Boolean            @default(true)
+  createdAt            DateTime           @default(now())
+  updatedAt            DateTime           @updatedAt
+  teachingAssignment   TeachingAssignment @relation(fields: [teachingAssignmentId], references: [id], onDelete: Cascade)
+  questions            ExamQuestion[]
+  attempts             ExamAttempt[]
+}
+
+model ExamQuestion {
+  id         String           @id @default(cuid())
+  examId     String
+  questionId String
+  orderIndex Int              @default(1)
+  exam       Exam             @relation(fields: [examId], references: [id], onDelete: Cascade)
+  question   QuestionBankItem @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@unique([examId, questionId])
+}
+
+model ExamAttempt {
+  id               String         @id @default(cuid())
+  examId           String
+  studentId        String
+  startedAt        DateTime       @default(now())
+  submittedAt      DateTime?
+  extraMinutes     Int            @default(0)
+  tabSwitchCount   Int            @default(0)
+  violationLogJson String? // JSON Array<string> ISO timestamps
+  status           String         @default("IN_PROGRESS") // IN_PROGRESS | SUBMITTED | GRADED
+  autoScore        Float          @default(0)
+  manualScore      Float          @default(0)
+  maxTotalPoints   Float          @default(0)
+  finalScore       Float? // Normalized 0-100 score
+  exam             Exam           @relation(fields: [examId], references: [id], onDelete: Cascade)
+  student          StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  answers          ExamAnswer[]
+
+  @@unique([examId, studentId])
+}
+
+model ExamAnswer {
+  id            String           @id @default(cuid())
+  attemptId     String
+  questionId    String
+  answerJson    String? // JSON: "A" | ["A","C"] | "teks jawaban"
+  isDoubtful    Boolean          @default(false)
+  isCorrect     Boolean?
+  earnedPoints  Float?
+  tutorFeedback String?
+  updatedAt     DateTime         @updatedAt
+  attempt       ExamAttempt      @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  question      QuestionBankItem @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@unique([attemptId, questionId])
 }
 
 model PpdbWave {

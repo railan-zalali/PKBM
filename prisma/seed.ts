@@ -386,7 +386,7 @@ async function main() {
     },
   });
 
-  await prisma.teachingAssignment.upsert({
+  const taBP5 = await prisma.teachingAssignment.upsert({
     where: {
       classroomId_subjectId: {
         classroomId: rombelB8.id,
@@ -457,10 +457,120 @@ async function main() {
     create: { moduleId: mod1.id, studentId: student1.id },
   });
 
+  // Assignments & Projek P5 (Sprint 3)
+  const asgBin1 = await prisma.assignment.upsert({
+    where: { id: "asg-pc-bin-1" },
+    update: {},
+    create: {
+      id: "asg-pc-bin-1",
+      teachingAssignmentId: taCBin.id,
+      type: "TUGAS",
+      title: "Tugas Modul 1: Menyusun Surat Lamaran Kerja & CV Siap Pakai",
+      description:
+        "Buat 1 surat lamaran kerja sesuai kaidah EYD V untuk posisi yang Anda minati. Boleh diketik langsung atau unggah foto/PDF tulisan rapi.\n\nRubrik Penilaian:\n- Kelengkapan struktur surat (30%)\n- Ketepatan bahasa & ejaan (40%)\n- Relevansi pengalaman/keterampilan (30%)",
+      dueAt: new Date("2026-12-20T23:59:00+07:00"),
+      maxScore: 100,
+    },
+  });
+
+  await prisma.assignment.upsert({
+    where: { id: "asg-pc-p5-1" },
+    update: {},
+    create: {
+      id: "asg-pc-p5-1",
+      teachingAssignmentId: taCP5.id,
+      type: "PROJEK_P5",
+      title: "Projek P5: Poster Digital & Katalog Produk UMKM Sekitar",
+      description:
+        "Pilih 1 usaha mikro di lingkungan tempat tinggal/kerja Anda (warung kuliner, bengkel, jasa jahit, dll.). Buat poster promosi ukuran Instagram/WhatsApp menggunakan HP, lalu unggah hasil gambar dan ceritakan proses pendampingannya.",
+      dueAt: new Date("2026-12-28T23:59:00+07:00"),
+      maxScore: 100,
+    },
+  });
+
+  await prisma.assignment.upsert({
+    where: { id: "asg-pb-p5-1" },
+    update: {},
+    create: {
+      id: "asg-pb-p5-1",
+      teachingAssignmentId: taBP5.id,
+      type: "PROJEK_P5",
+      title: "Projek P5 Literasi Digital: Tabel Catatan Pengeluaran Harian",
+      description:
+        "Susun tabel pemasukan & pengeluaran sederhana selama 7 hari menggunakan aplikasi spreadsheet di HP/komputer, lalu unggah tangkapan layar atau PDF hasilnya.",
+      dueAt: new Date("2026-12-26T23:59:00+07:00"),
+      maxScore: 100,
+    },
+  });
+
+  // Sample submission waiting for Quick Grader
+  const sampleTaskPng = Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+    "base64",
+  );
+  const existingSub = await prisma.assignmentSubmission.findUnique({
+    where: {
+      assignmentId_studentId: {
+        assignmentId: asgBin1.id,
+        studentId: student1.id,
+      },
+    },
+  });
+  if (!existingSub) {
+    const savedSubFile = await savePrivateFile({
+      folder: `submissions/${asgBin1.id}`,
+      originalName: "surat-lamaran-dimas.png",
+      mimeType: "image/png",
+      buffer: sampleTaskPng,
+    });
+    await prisma.assignmentSubmission.create({
+      data: {
+        assignmentId: asgBin1.id,
+        studentId: student1.id,
+        answerText:
+          "Yth. HRD PT Karya Teknik Bandung,\nBersama surat ini saya Dimas Pratama mengajukan lamaran sebagai Teknisi Pemeliharaan dengan pengalaman kerja bengkel 3 tahun. Lampiran foto draf surat terlampir.",
+        fileKey: savedSubFile.fileKey,
+        fileName: "surat-lamaran-dimas.png",
+        mimeType: "image/png",
+        sizeBytes: savedSubFile.sizeBytes,
+      },
+    });
+  }
+
+  // Sample Forum Discussion Thread & Tutor Reply (Sprint 3)
+  const rootPost = await prisma.forumPost.upsert({
+    where: { id: "forum-pc-bin-1" },
+    update: {},
+    create: {
+      id: "forum-pc-bin-1",
+      teachingAssignmentId: taCBin.id,
+      moduleId: mod1.id,
+      authorId: siswaUser1.id,
+      content:
+        "Selamat malam Pak Budi, izin bertanya: apakah pengalaman kerja informal di bengkel tanpa surat paklaring resmi tetap boleh dicantumkan di surat lamaran dan CV?",
+    },
+  });
+
+  await prisma.forumPost.upsert({
+    where: { id: "forum-pc-bin-1-reply" },
+    update: {},
+    create: {
+      id: "forum-pc-bin-1-reply",
+      teachingAssignmentId: taCBin.id,
+      moduleId: mod1.id,
+      parentId: rootPost.id,
+      authorId: tutorUser1.id,
+      content:
+        "Selamat malam Dimas! Sangat boleh dan justru direkomendasikan. Tuliskan nama tempat usaha, periode kerja, serta keahlian teknis spesifik yang kamu kuasai agar HRD melihat kompetensi riilmu.",
+    },
+  });
+
   // Blended Class Sessions
   const session1 = await prisma.classSession.upsert({
     where: { id: "sess-pc-bin-1" },
-    update: {},
+    update: {
+      codeExpiresAt: new Date("2027-01-15T23:59:00+07:00"),
+    },
     create: {
       id: "sess-pc-bin-1",
       teachingAssignmentId: taCBin.id,
@@ -470,12 +580,16 @@ async function main() {
       scheduledAt: new Date("2026-12-12T19:00:00+07:00"),
       meetingUrl: "https://meet.google.com/pkbm-tunas-bin12",
       attendanceCode: "BIN12A",
+      codeExpiresAt: new Date("2027-01-15T23:59:00+07:00"),
+      notes: "Siapkan draf CV masing-masing sebelum sesi dimulai.",
     },
   });
 
   await prisma.classSession.upsert({
     where: { id: "sess-pc-p5-1" },
-    update: {},
+    update: {
+      codeExpiresAt: new Date("2027-01-15T23:59:00+07:00"),
+    },
     create: {
       id: "sess-pc-p5-1",
       teachingAssignmentId: taCP5.id,
@@ -484,6 +598,8 @@ async function main() {
       durationJp: 2,
       scheduledAt: new Date("2026-12-14T09:00:00+07:00"),
       attendanceCode: "P5DESAIN",
+      codeExpiresAt: new Date("2027-01-15T23:59:00+07:00"),
+      notes: "Hadir di Ruang Praktik PKBM membawa contoh foto produk UMKM.",
     },
   });
 
@@ -492,6 +608,163 @@ async function main() {
     update: {},
     create: { sessionId: session1.id, studentId: student1.id, status: "HADIR" },
   });
+
+  // Bank Soal AKM & Ujian CBT Ringan (Sprint 4 — 4 Tipe Soal)
+  const q1 = await prisma.questionBankItem.upsert({
+    where: { id: "qb-pc-bin-pg-1" },
+    update: {},
+    create: {
+      id: "qb-pc-bin-pg-1",
+      subjectId: subjects["PC-BIN"].id,
+      createdByTutorId: tutor1.id,
+      type: "PG",
+      difficulty: "MUDAH",
+      prompt:
+        "Penulisan salam pembuka dan tanda baca yang paling tepat menurut EYD V dalam surat lamaran pekerjaan resmi adalah...",
+      optionsJson: JSON.stringify([
+        { key: "A", text: "Dengan hormat," },
+        { key: "B", text: "Dengan Hormat." },
+        { key: "C", text: "Kepada Yth. Bapak/Ibu HRD," },
+        { key: "D", text: "Dengan hormat;" },
+      ]),
+      correctAnswerJson: JSON.stringify("A"),
+      points: 25,
+      explanation:
+        "Huruf kapital hanya pada awal kata 'Dengan', diikuti huruf kecil 'hormat' dan tanda koma (,).",
+    },
+  });
+
+  const q2 = await prisma.questionBankItem.upsert({
+    where: { id: "qb-pc-bin-pgk-2" },
+    update: {},
+    create: {
+      id: "qb-pc-bin-pgk-2",
+      subjectId: subjects["PC-BIN"].id,
+      createdByTutorId: tutor1.id,
+      type: "PG_KOMPLEKS",
+      difficulty: "SEDANG",
+      prompt:
+        "[AKM Pilihan Ganda Kompleks — Pilih SEMUA pernyataan yang benar] Manakah unsur yang WAJIB dicantumkan secara jelas dalam bagian isi surat lamaran kerja?",
+      optionsJson: JSON.stringify([
+        { key: "A", text: "Sumber informasi lowongan pekerjaan dan posisi yang dilamar" },
+        { key: "B", text: "Daftar hobi rekreasi keluarga secara rinci" },
+        { key: "C", text: "Ringkasan kualifikasi/pengalaman relevan serta daftar berkas lampiran" },
+        { key: "D", text: "Permintaan gaji tanpa menyebutkan kompetensi" },
+      ]),
+      correctAnswerJson: JSON.stringify(["A", "C"]),
+      points: 25,
+      explanation:
+        "Isi surat lamaran efektif memuat sumber info lowongan, posisi, kualifikasi inti, dan rincian lampiran pendukung.",
+    },
+  });
+
+  const q3 = await prisma.questionBankItem.upsert({
+    where: { id: "qb-pc-bin-isian-3" },
+    update: {},
+    create: {
+      id: "qb-pc-bin-isian-3",
+      subjectId: subjects["PC-BIN"].id,
+      createdByTutorId: tutor1.id,
+      type: "ISIAN_SINGKAT",
+      difficulty: "MUDAH",
+      prompt:
+        "Dokumen daftar riwayat hidup yang merangkum biodata, pendidikan, dan pengalaman kerja pelamar lazim disingkat dengan istilah dua huruf, yaitu...",
+      correctAnswerJson: JSON.stringify("cv|curriculum vitae|daftar riwayat hidup"),
+      points: 20,
+      explanation: "CV (Curriculum Vitae) atau Daftar Riwayat Hidup.",
+    },
+  });
+
+  const q4 = await prisma.questionBankItem.upsert({
+    where: { id: "qb-pc-bin-esai-4" },
+    update: {},
+    create: {
+      id: "qb-pc-bin-esai-4",
+      subjectId: subjects["PC-BIN"].id,
+      createdByTutorId: tutor1.id,
+      type: "ESAI",
+      difficulty: "SULIT",
+      prompt:
+        "Tuliskan 1 paragraf penutup surat lamaran kerja (2–3 kalimat) yang sopan, efektif, dan tidak berlebihan sesuai kaidah bahasa Indonesia baku!",
+      correctAnswerJson: JSON.stringify(
+        "Rubrik Esai (30 poin): Menyatakan harapan kesempatan wawancara (10), ucapan terima kasih tanpa kata ganti 'nya' yang salah seperti 'atas perhatiannya' -> gunakan 'atas perhatian Bapak/Ibu' (15), tanda baca tepat (5).",
+      ),
+      points: 30,
+      explanation:
+        "Hindari 'Atas perhatiannya saya ucapkan banyak-banyak terima kasih'; gunakan 'Atas perhatian Bapak/Ibu, saya mengucapkan terima kasih.'",
+    },
+  });
+
+  // Exam 1: Kuis Modul Tanpa Token (3 soal objektif -> langsung Auto-Graded 100%!)
+  const examKuis = await prisma.exam.upsert({
+    where: { id: "exam-pc-bin-kuis1" },
+    update: {
+      startAt: new Date("2026-12-01T00:00:00+07:00"),
+      endAt: new Date("2027-03-01T23:59:00+07:00"),
+    },
+    create: {
+      id: "exam-pc-bin-kuis1",
+      teachingAssignmentId: taCBin.id,
+      category: "KUIS_MODUL",
+      title: "Kuis Modul 1: Kaidah Surat Resmi & Literasi Kerja",
+      description:
+        "Kuis evaluasi mandiri terdiri atas Pilihan Ganda, PG Kompleks (AKM), dan Isian Singkat. Nilai langsung keluar otomatis setelah dikumpulkan.",
+      durationMinutes: 20,
+      startAt: new Date("2026-12-01T00:00:00+07:00"),
+      endAt: new Date("2027-03-01T23:59:00+07:00"),
+      shuffleQuestions: true,
+      shuffleOptions: true,
+      maxTabSwitches: 3,
+      showScore: true,
+      isPublished: true,
+    },
+  });
+
+  // Exam 2: Simulasi UPK Lengkap dengan Token & Esai
+  const examUpk = await prisma.exam.upsert({
+    where: { id: "exam-pc-bin-upk1" },
+    update: {
+      startAt: new Date("2026-12-01T00:00:00+07:00"),
+      endAt: new Date("2027-03-01T23:59:00+07:00"),
+    },
+    create: {
+      id: "exam-pc-bin-upk1",
+      teachingAssignmentId: taCBin.id,
+      category: "TRYOUT_UPK",
+      title: "Tryout Simulasi UPK Bahasa Indonesia — Standar AKM Paket C",
+      description:
+        "Simulasi Ujian Pendidikan Kesetaraan mencakup 4 tipe soal lengkap (PG, PG Kompleks, Isian Singkat, dan Esai). Gunakan Token Ruang Ujian: UPK2026.",
+      durationMinutes: 45,
+      startAt: new Date("2026-12-01T00:00:00+07:00"),
+      endAt: new Date("2027-03-01T23:59:00+07:00"),
+      accessToken: "UPK2026",
+      shuffleQuestions: true,
+      shuffleOptions: true,
+      maxTabSwitches: 3,
+      showScore: true,
+      isPublished: true,
+    },
+  });
+
+  for (const [idx, q] of [q1, q2, q3].entries()) {
+    await prisma.examQuestion.upsert({
+      where: {
+        examId_questionId: { examId: examKuis.id, questionId: q.id },
+      },
+      update: { orderIndex: idx + 1 },
+      create: { examId: examKuis.id, questionId: q.id, orderIndex: idx + 1 },
+    });
+  }
+
+  for (const [idx, q] of [q1, q2, q3, q4].entries()) {
+    await prisma.examQuestion.upsert({
+      where: {
+        examId_questionId: { examId: examUpk.id, questionId: q.id },
+      },
+      update: { orderIndex: idx + 1 },
+      create: { examId: examUpk.id, questionId: q.id, orderIndex: idx + 1 },
+    });
+  }
 
   // Invoices
   await prisma.invoice.upsert({
