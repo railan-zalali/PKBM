@@ -14,7 +14,7 @@ export async function PATCH(
   const session = await getSession();
   if (!session || session.role !== "KEPALA_PKBM") {
     return NextResponse.json(
-      { error: "Hanya Kepala PKBM yang berwenang menyetujui dokumen." },
+      { error: "Hanya Kepala PKBM yang berwenang mengesahkan dokumen." },
       { status: 403 },
     );
   }
@@ -26,13 +26,66 @@ export async function PATCH(
     return NextResponse.json({ error: "Status tidak valid." }, { status: 400 });
   }
 
-  const updated = await prisma.digitalDocument.update({
+  const now = new Date();
+
+  // Batch approval for all PENDING_APPROVAL documents (PRD §4.6 #4)
+  if (id === "batch" && parsed.data.status === "VALID") {
+    const pending = await prisma.digitalDocument.findMany({
+      where: { status: "PENDING_APPROVAL" },
+      select: { id: true },
+    });
+    const ids = pending.map((d) => d.id);
+
+    if (ids.length > 0) {
+      await prisma.$transaction([
+        prisma.digitalDocument.updateMany({
+          where: { id: { in: ids } },
+          data: {
+            status: "VALID",
+            approvedBy: session.name,
+            approvedAt: now,
+          },
+        }),
+        prisma.reportCard.updateMany({
+          where: { digitalDocumentId: { in: ids } },
+          data: { status: "APPROVED" },
+        }),
+      ]);
+    }
+
+    return NextResponse.json({ ok: true, approvedCount: ids.length });
+  }
+
+  const existing = await prisma.digitalDocument.findUnique({
     where: { id },
-    data: {
-      status: parsed.data.status,
-      approvedBy: session.name,
-      approvedAt: new Date(),
-    },
+    include: { reportCard: true },
+  });
+  if (!existing) {
+    return NextResponse.json(
+      { error: "Dokumen tidak ditemukan." },
+      { status: 404 },
+    );
+  }
+
+  const updated = await prisma.$transaction(async (tx) => {
+    const doc = await tx.digitalDocument.update({
+      where: { id },
+      data: {
+        status: parsed.data.status,
+        approvedBy: session.name,
+        approvedAt: now,
+      },
+    });
+
+    if (existing.reportCard) {
+      await tx.reportCard.update({
+        where: { id: existing.reportCard.id },
+        data: {
+          status: parsed.data.status === "VALID" ? "APPROVED" : "SUBMITTED",
+        },
+      });
+    }
+    return doc;
   });
 
   return NextResponse.json({ ok: true, document: updated });

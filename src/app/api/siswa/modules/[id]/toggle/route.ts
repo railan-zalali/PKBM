@@ -55,6 +55,18 @@ export async function POST(
     return NextResponse.json({ ok: true, completed: false });
   }
 
+  // PRD §5.2B: completion only allowed after the student opened the module
+  const viewed = await prisma.moduleView.findUnique({
+    where: { moduleId_studentId: { moduleId, studentId: student.id } },
+    select: { id: true },
+  });
+  if (!viewed) {
+    return NextResponse.json(
+      { error: "Buka dan baca materi modul terlebih dahulu sebelum menandai selesai." },
+      { status: 409 },
+    );
+  }
+
   await prisma.moduleProgress.create({
     data: { moduleId, studentId: student.id },
   });

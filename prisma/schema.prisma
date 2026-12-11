@@ -110,10 +110,13 @@ model StudentProfile {
   user        User             @relation(fields: [userId], references: [id], onDelete: Cascade)
   enrollments Enrollment[]
   progress    ModuleProgress[]
+  moduleViews ModuleView[]
   attendances Attendance[]
-  invoices     Invoice[]
-  submissions  AssignmentSubmission[]
-  examAttempts ExamAttempt[]
+  invoices          Invoice[]
+  submissions       AssignmentSubmission[]
+  examAttempts      ExamAttempt[]
+  subjectGrades     SubjectGrade[]
+  digitalDocuments  DigitalDocument[]
 }
 
 model Classroom {
@@ -138,6 +141,7 @@ model Enrollment {
   status      String         @default("AKTIF")
   student     StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
   classroom   Classroom      @relation(fields: [classroomId], references: [id], onDelete: Cascade)
+  reportCard  ReportCard?
 
   @@unique([studentId, classroomId])
 }
@@ -153,8 +157,9 @@ model TeachingAssignment {
   modules     LearningModule[]
   sessions    ClassSession[]
   assignments Assignment[]
-  forumPosts  ForumPost[]
-  exams       Exam[]
+  forumPosts    ForumPost[]
+  exams         Exam[]
+  subjectGrades SubjectGrade[]
 
   @@unique([classroomId, subjectId])
 }
@@ -173,6 +178,7 @@ model LearningModule {
   isPublished          Boolean            @default(true)
   teachingAssignment   TeachingAssignment @relation(fields: [teachingAssignmentId], references: [id], onDelete: Cascade)
   progress             ModuleProgress[]
+  views                ModuleView[]
   forumPosts           ForumPost[]
 }
 
@@ -183,6 +189,17 @@ model ModuleProgress {
   completedAt DateTime       @default(now())
   module      LearningModule @relation(fields: [moduleId], references: [id], onDelete: Cascade)
   student     StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([moduleId, studentId])
+}
+
+model ModuleView {
+  id       String         @id @default(cuid())
+  moduleId String
+  studentId String
+  openedAt DateTime       @default(now())
+  module   LearningModule @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  student  StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
 
   @@unique([moduleId, studentId])
 }
@@ -414,32 +431,80 @@ model PpdbDocument {
 }
 
 model Invoice {
-  id        String         @id @default(cuid())
-  studentId String
-  title     String
-  period    String
-  amount    Int
-  status    String // UNPAID | WAITING_VERIFICATION | PAID | WAIVED_BOP
-  proofNote String?
-  paidAt    DateTime?
-  createdAt DateTime       @default(now())
-  student   StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  id              String         @id @default(cuid())
+  studentId       String
+  title           String
+  period          String
+  amount          Int
+  dueDate         String?
+  status          String // UNPAID | WAITING_VERIFICATION | PAID | WAIVED_BOP
+  proofNote       String?
+  proofFileKey    String?
+  proofFileName   String?
+  proofMimeType   String?
+  proofUploadedAt DateTime?
+  verifiedBy      String?
+  rejectionReason String?
+  receiptNumber   String?        @unique
+  paidAt          DateTime?
+  createdAt       DateTime       @default(now())
+  student         StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
+}
+
+model SubjectGrade {
+  id                   String             @id @default(cuid())
+  teachingAssignmentId String
+  studentId            String
+  assignmentWeight     Int                @default(40)
+  examWeight           Int                @default(60)
+  assignmentScore      Float              @default(0)
+  examScore            Float              @default(0)
+  finalScore           Float              @default(0)
+  predicate            String             @default("B") // A | B | C | D
+  competencyNote       String
+  updatedAt            DateTime           @updatedAt
+  teachingAssignment   TeachingAssignment @relation(fields: [teachingAssignmentId], references: [id], onDelete: Cascade)
+  student              StudentProfile     @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([teachingAssignmentId, studentId])
+}
+
+model ReportCard {
+  id                String           @id @default(cuid())
+  enrollmentId      String           @unique
+  waliNotes         String
+  p5Notes           String?
+  sickDays          Int              @default(0)
+  permitDays        Int              @default(0)
+  alphaDays         Int              @default(0)
+  promotionDecision String?
+  status            String           @default("DRAFT") // DRAFT | SUBMITTED | APPROVED
+  digitalDocumentId String?          @unique
+  updatedAt         DateTime         @updatedAt
+  enrollment        Enrollment       @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+  digitalDocument   DigitalDocument? @relation(fields: [digitalDocumentId], references: [id], onDelete: SetNull)
 }
 
 model DigitalDocument {
-  id             String    @id @default(cuid())
-  docType        String // SURAT_AKTIF | RAPOR | SKL | SERTIFIKAT
-  docNumber      String    @unique
-  verifyCode     String    @unique
-  title          String
-  recipientName  String
-  recipientNisn  String
-  programName    String
-  academicPeriod String
-  status         String    @default("PENDING_APPROVAL") // PENDING_APPROVAL | VALID | REVOKED
-  approvedBy     String?
-  approvedAt     DateTime?
-  createdAt      DateTime  @default(now())
+  id                 String          @id @default(cuid())
+  studentId          String?
+  docType            String // SURAT_AKTIF | RAPOR | SKL | SERTIFIKAT
+  docNumber          String          @unique
+  verifyCode         String          @unique
+  title              String
+  recipientName      String
+  recipientNisn      String
+  programName        String
+  academicPeriod     String
+  bodyText           String?
+  requestedByStudent Boolean         @default(false)
+  requestNote        String?
+  status             String          @default("PENDING_APPROVAL") // DRAFT_REQUEST | PENDING_APPROVAL | VALID | REVOKED
+  approvedBy         String?
+  approvedAt         DateTime?
+  createdAt          DateTime        @default(now())
+  student            StudentProfile? @relation(fields: [studentId], references: [id], onDelete: SetNull)
+  reportCard         ReportCard?
 }
 
 model NewsPost {

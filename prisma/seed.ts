@@ -339,7 +339,7 @@ async function main() {
     },
   });
 
-  await prisma.enrollment.upsert({
+  const enr1 = await prisma.enrollment.upsert({
     where: {
       studentId_classroomId: { studentId: student1.id, classroomId: rombelC12.id },
     },
@@ -347,7 +347,7 @@ async function main() {
     create: { studentId: student1.id, classroomId: rombelC12.id, status: "AKTIF" },
   });
 
-  await prisma.enrollment.upsert({
+  const enr2 = await prisma.enrollment.upsert({
     where: {
       studentId_classroomId: { studentId: student2.id, classroomId: rombelB8.id },
     },
@@ -768,6 +768,24 @@ async function main() {
 
   // Invoices
   await prisma.invoice.upsert({
+    where: { id: "inv-dimas-nov-2026" },
+    update: {},
+    create: {
+      id: "inv-dimas-nov-2026",
+      studentId: student1.id,
+      title: "SPP Bulanan Paket C — November 2026",
+      period: "2026-11",
+      amount: 175000,
+      dueDate: "2026-11-10",
+      status: "PAID",
+      paidAt: new Date("2026-11-08T14:20:00+07:00"),
+      verifiedBy: adminUser.name,
+      receiptNumber: "KWT-2026-0001",
+      proofNote: "Transfer BCA terverifikasi lunas",
+    },
+  });
+
+  await prisma.invoice.upsert({
     where: { id: "inv-dimas-des-2026" },
     update: {},
     create: {
@@ -776,6 +794,7 @@ async function main() {
       title: "SPP Bulanan Paket C — Desember 2026",
       period: "2026-12",
       amount: 175000,
+      dueDate: "2026-12-20",
       status: "UNPAID",
     },
   });
@@ -932,11 +951,78 @@ async function main() {
     }
   }
 
-  // Digital Documents for /verifikasi & Kepala PKBM approval
-  await prisma.digitalDocument.upsert({
-    where: { verifyCode: "TM-2026-AKTIF-001" },
+  // Digital Documents, Subject Grades & Report Cards (Sprint 5)
+  await prisma.subjectGrade.upsert({
+    where: {
+      teachingAssignmentId_studentId: {
+        teachingAssignmentId: taCBin.id,
+        studentId: student1.id,
+      },
+    },
     update: {},
     create: {
+      teachingAssignmentId: taCBin.id,
+      studentId: student1.id,
+      assignmentWeight: 40,
+      examWeight: 60,
+      assignmentScore: 88,
+      examScore: 90,
+      finalScore: 89.2,
+      predicate: "A",
+      competencyNote:
+        "Mampu menyusun surat lamaran kerja baku EYD V dan menganalisis teks informasi dengan sangat baik.",
+    },
+  });
+
+  await prisma.subjectGrade.upsert({
+    where: {
+      teachingAssignmentId_studentId: {
+        teachingAssignmentId: taCP5.id,
+        studentId: student1.id,
+      },
+    },
+    update: {},
+    create: {
+      teachingAssignmentId: taCP5.id,
+      studentId: student1.id,
+      assignmentWeight: 60,
+      examWeight: 40,
+      assignmentScore: 92,
+      examScore: 88,
+      finalScore: 90.4,
+      predicate: "A",
+      competencyNote:
+        "Kreatif merancang katalog promosi digital UMKM sekitar menggunakan perangkat seluler secara mandiri.",
+    },
+  });
+
+  await prisma.subjectGrade.upsert({
+    where: {
+      teachingAssignmentId_studentId: {
+        teachingAssignmentId: taBP5.id,
+        studentId: student2.id,
+      },
+    },
+    update: {},
+    create: {
+      teachingAssignmentId: taBP5.id,
+      studentId: student2.id,
+      assignmentWeight: 50,
+      examWeight: 50,
+      assignmentScore: 86,
+      examScore: 84,
+      finalScore: 85,
+      predicate: "B",
+      competencyNote:
+        "Terampil mengolah tabel anggaran rumah tangga sederhana dan memahami etika komunikasi digital.",
+    },
+  });
+
+  const docAktif1 = await prisma.digitalDocument.upsert({
+    where: { verifyCode: "TM-2026-AKTIF-001" },
+    update: { studentId: student1.id },
+    create: {
+      studentId: student1.id,
       docType: "SURAT_AKTIF",
       docNumber: "042/PKBM-TM/XII/2026",
       verifyCode: "TM-2026-AKTIF-001",
@@ -945,16 +1031,38 @@ async function main() {
       recipientNisn: "0048129301",
       programName: "Program Paket C (Setara SMA) — Fase F",
       academicPeriod: "Semester Ganjil 2026/2027",
+      bodyText:
+        "Adalah benar Warga Belajar aktif pada Program Pendidikan Kesetaraan Paket C (Setara SMA) di PKBM Tunas Mandiri Tahun Ajaran 2026/2027 dan terdaftar resmi pada Dapodik Kemendikdasmen.",
       status: "VALID",
       approvedBy: kepalaUser.name,
       approvedAt: new Date("2026-12-05T10:15:00+07:00"),
     },
   });
 
-  await prisma.digitalDocument.upsert({
-    where: { verifyCode: "TM-2026-RAPOR-002" },
-    update: {},
+  const docRapor1 = await prisma.digitalDocument.upsert({
+    where: { verifyCode: "TM-2026-RAPOR-001" },
+    update: { studentId: student1.id },
     create: {
+      studentId: student1.id,
+      docType: "RAPOR",
+      docNumber: "041/PKBM-TM/RPR/XII/2026",
+      verifyCode: "TM-2026-RAPOR-001",
+      title: "E-Rapor Kesetaraan Semester Ganjil — Paket C",
+      recipientName: "Dimas Pratama",
+      recipientNisn: "0048129301",
+      programName: "Program Paket C (Setara SMA) — Fase F",
+      academicPeriod: "Semester Ganjil 2026/2027",
+      status: "VALID",
+      approvedBy: kepalaUser.name,
+      approvedAt: new Date("2026-12-09T16:00:00+07:00"),
+    },
+  });
+
+  const docRapor2 = await prisma.digitalDocument.upsert({
+    where: { verifyCode: "TM-2026-RAPOR-002" },
+    update: { studentId: student2.id },
+    create: {
+      studentId: student2.id,
       docType: "RAPOR",
       docNumber: "043/PKBM-TM/RPR/XII/2026",
       verifyCode: "TM-2026-RAPOR-002",
@@ -966,6 +1074,41 @@ async function main() {
       status: "PENDING_APPROVAL",
     },
   });
+
+  await prisma.reportCard.upsert({
+    where: { enrollmentId: enr1.id },
+    update: { digitalDocumentId: docRapor1.id },
+    create: {
+      enrollmentId: enr1.id,
+      waliNotes:
+        "Dimas menunjukkan kedisiplinan tinggi dalam membagi waktu kerja dan belajar mandiri, serta aktif membantu rekan warga belajar pada praktik P5.",
+      p5Notes: "Menghasilkan desain katalog produk UMKM bengkel lokal siap cetak.",
+      sickDays: 0,
+      permitDays: 1,
+      alphaDays: 0,
+      promotionDecision: "Tuntas Semester Ganjil — Lanjut ke Semester Genap",
+      status: "APPROVED",
+      digitalDocumentId: docRapor1.id,
+    },
+  });
+
+  await prisma.reportCard.upsert({
+    where: { enrollmentId: enr2.id },
+    update: { digitalDocumentId: docRapor2.id },
+    create: {
+      enrollmentId: enr2.id,
+      waliNotes:
+        "Siti sangat tekun menyelesaikan modul literasi digital dan hadir rutin pada sesi tutorial.",
+      p5Notes: "Menyusun tabel pengelolaan anggaran keluarga dengan rapi.",
+      sickDays: 1,
+      permitDays: 0,
+      alphaDays: 0,
+      promotionDecision: "Tuntas Semester Ganjil — Lanjut ke Semester Genap",
+      status: "SUBMITTED",
+      digitalDocumentId: docRapor2.id,
+    },
+  });
+  void docAktif1;
 
   // News & Announcements
   const newsData = [

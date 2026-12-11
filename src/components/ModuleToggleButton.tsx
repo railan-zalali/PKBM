@@ -14,9 +14,11 @@ export function ModuleToggleButton({
   const router = useRouter();
   const [completed, setCompleted] = useState(initialCompleted);
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
 
   async function toggle() {
     setBusy(true);
+    setError("");
     try {
       const res = await fetch(`/api/siswa/modules/${moduleId}/toggle`, {
         method: "POST",
@@ -25,6 +27,9 @@ export function ModuleToggleButton({
         const data = await res.json();
         setCompleted(Boolean(data.completed));
         router.refresh();
+      } else {
+        const data = await res.json().catch(() => ({}));
+        setError(data.error ?? "Gagal memperbarui progres modul.");
       }
     } finally {
       setBusy(false);
@@ -32,6 +37,7 @@ export function ModuleToggleButton({
   }
 
   return (
+    <div className="flex flex-col items-end gap-1">
     <button
       type="button"
       onClick={toggle}
@@ -54,5 +60,7 @@ export function ModuleToggleButton({
         </>
       )}
     </button>
+    {error && <p className="max-w-56 text-right text-[11px] font-medium text-amber-800">{error}</p>}
+    </div>
   );
 }

@@ -13,12 +13,19 @@ export default async function AdminLayout({
   const session = await getSession();
   if (!session || session.role !== "ADMIN") redirect("/masuk");
 
-  const [institution, pendingPpdbCount] = await Promise.all([
-    prisma.institutionSetting.findUnique({ where: { id: "default" } }),
-    prisma.ppdbApplication.count({
-      where: { status: { in: ["BARU", "PERLU_PERBAIKAN"] } },
-    }),
-  ]);
+  const [institution, pendingPpdbCount, waitingPaymentsCount, docRequestCount] =
+    await Promise.all([
+      prisma.institutionSetting.findUnique({ where: { id: "default" } }),
+      prisma.ppdbApplication.count({
+        where: { status: { in: ["BARU", "PERLU_PERBAIKAN"] } },
+      }),
+      prisma.invoice.count({
+        where: { status: "WAITING_VERIFICATION" },
+      }),
+      prisma.digitalDocument.count({
+        where: { status: "DRAFT_REQUEST" },
+      }),
+    ]);
 
   const navItems: PortalNavItem[] = [
     {
@@ -36,6 +43,29 @@ export default async function AdminLayout({
       href: "/admin/ppdb",
       icon: "ppdb",
       badge: String(pendingPpdbCount),
+    },
+    {
+      id: "keuangan",
+      label: "Keuangan SPP & BOP",
+      shortLabel: "Keuangan",
+      href: "/admin/keuangan",
+      icon: "wallet",
+      badge: String(waitingPaymentsCount),
+    },
+    {
+      id: "dokumen",
+      label: "E-Rapor & Surat QR",
+      shortLabel: "Surat/QR",
+      href: "/admin/dokumen",
+      icon: "check",
+      badge: String(docRequestCount),
+    },
+    {
+      id: "dapodik",
+      label: "Ekspor Bantu Dapodik",
+      shortLabel: "Dapodik",
+      href: "/admin/dapodik",
+      icon: "users",
     },
     {
       id: "akademik",
@@ -58,7 +88,7 @@ export default async function AdminLayout({
       institutionName={institution?.name ?? "PKBM Tunas Mandiri"}
       roleTitle="Portal Admin / Operator PKBM"
       userName={session.name}
-      userSubtitle="Operasional PPDB, Akademik, CMS & Dapodik"
+      userSubtitle="Operasional PPDB, SPP/BOP, E-Rapor, Dapodik & CMS"
       navItems={navItems}
     >
       {children}

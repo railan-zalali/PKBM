@@ -17,7 +17,10 @@ export default async function TutorLayout({
     prisma.institutionSetting.findUnique({ where: { id: "default" } }),
     prisma.tutorProfile.findUnique({
       where: { userId: session.userId },
-      include: { user: true },
+      include: {
+        user: true,
+        _count: { select: { waliClassrooms: true } },
+      },
     }),
   ]);
 
@@ -82,11 +85,30 @@ export default async function TutorLayout({
       badge: String(pendingEssayAttempts),
     },
     {
+      id: "nilai",
+      label: "Rekap Nilai & SKK",
+      shortLabel: "Nilai",
+      href: "/tutor/nilai",
+      icon: "check",
+    },
+    ...(tutor._count.waliClassrooms > 0
+      ? [
+          {
+            id: "wali",
+            label: "Wali Rombel & E-Rapor",
+            shortLabel: "Wali",
+            href: "/tutor/wali-rombel",
+            icon: "users" as const,
+            badge: String(tutor._count.waliClassrooms),
+          },
+        ]
+      : []),
+    {
       id: "kelas",
       label: "Monitoring Rombel",
       shortLabel: "Rombel",
       href: "/tutor/kelas",
-      icon: "users",
+      icon: "akademik",
     },
   ];
 

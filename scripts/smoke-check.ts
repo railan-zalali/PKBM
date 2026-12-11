@@ -22,6 +22,9 @@ import {
   computeRemainingSeconds,
   seededShuffle,
 } from "../src/lib/cbt";
+import { generateQrMatrix, generateQrSvg } from "../src/lib/qr";
+import { buildReceiptPdf } from "../src/lib/pdf";
+import { buildCsvBuffer, buildXlsxBuffer } from "../src/lib/xlsx";
 
 async function main() {
   // 1. Password hashing & timing-safe verification
@@ -171,7 +174,57 @@ async function main() {
   assert.ok(remaining > 49 * 60 && remaining <= 50 * 60, "Timer derives from server startedAt");
   assert.equal(computeRemainingSeconds({ startedAt: started, durationMinutes: 5 }), 0, "Expired timer is 0");
 
-  // 7. Seeded database sanity checks (Sprint 1–4 models)
+  // 7. Sprint 5 engines: ISO QR Code, A4 PDF 1.4, and OpenXML .xlsx / UTF-8 BOM .csv
+  const qr = generateQrMatrix("https://pkbm.id/verifikasi/TM-2026-AKTIF-001");
+  assert.ok(qr.length >= 25 && qr.length === qr[0].length, "QR matrix must be square");
+  assert.equal(qr[0][0], true, "Top-left finder corner must be dark");
+  assert.equal(qr[0][qr.length - 1], true, "Top-right finder corner must be dark");
+  assert.equal(qr[qr.length - 1][0], true, "Bottom-left finder corner must be dark");
+  assert.equal(qr[qr.length - 8][8], true, "QR dark module must be set");
+  assert.ok(generateQrSvg("TM-2026-AKTIF-001").startsWith("<svg"), "QR SVG must render");
+
+  const pdfBuf = buildReceiptPdf({
+    institution: {
+      name: "PKBM Tunas Mandiri",
+      npsn: "P9984210",
+      accreditation: "A",
+      accreditationNumber: "SK-142",
+      operationalPermit: "421.9",
+      principalName: "Drs. Hendra",
+      address: "Bandung",
+      phone: "022",
+      email: "halo@pkbm.id",
+    },
+    receiptNumber: "KWT-TEST-001",
+    studentName: "Dimas Pratama",
+    nisn: "0048129301",
+    invoiceTitle: "SPP Desember",
+    period: "2026-12",
+    amountFormatted: "Rp175.000",
+    paidAtLabel: "10 Desember 2026",
+    verifiedBy: "Operator",
+  });
+  const pdfStr = pdfBuf.toString("latin1");
+  assert.ok(pdfStr.startsWith("%PDF-1.4") && pdfStr.endsWith("%%EOF"), "PDF must have valid header & EOF");
+
+  const xlsxBuf = buildXlsxBuffer(
+    "F-PD",
+    ["NISN", "NIK"],
+    [["0048129301", "3273041205040002"]],
+  );
+  assert.equal(xlsxBuf.readUInt32LE(0), 0x04034b50, "XLSX must be a valid PKZIP archive");
+  assert.ok(
+    xlsxBuf.toString("utf8").includes("0048129301") &&
+      xlsxBuf.toString("utf8").includes("3273041205040002"),
+    "XLSX inlineStr must preserve leading-zero NISN and 16-digit NIK",
+  );
+  const csvBuf = buildCsvBuffer(["NISN", "Nama"], [["0048129301", "Dimas, Jr."]]);
+  assert.ok(
+    csvBuf.toString("utf8").startsWith("\uFEFFNISN,Nama\r\n0048129301,\"Dimas, Jr.\""),
+    "CSV must include UTF-8 BOM and quote commas",
+  );
+
+  // 8. Seeded database sanity checks (Sprint 1–5 models)
   const prisma = new PrismaClient();
   try {
     const [
@@ -226,6 +279,11 @@ async function main() {
       "Seeded UPK exam must contain all 4 AKM question types",
     );
     assert.equal(validDoc?.status, "VALID", "Sample QR verification document must be VALID");
+    const [gradeCount, reportCount] = await Promise.all([
+      prisma.subjectGrade.count(),
+      prisma.reportCard.count(),
+    ]);
+    assert.ok(gradeCount >= 2 && reportCount >= 2, "Sprint 5 grades & report cards must be seeded");
   } finally {
     await prisma.$disconnect();
   }

@@ -47,6 +47,10 @@ export default async function SiswaLayout({
           where: { status: { in: ["SUBMITTED", "GRADED"] } },
           select: { examId: true },
         },
+        invoices: {
+          where: { status: "UNPAID" },
+          select: { id: true },
+        },
       },
     }),
   ]);
@@ -89,14 +93,6 @@ export default async function SiswaLayout({
       icon: "calendar",
     },
     {
-      id: "projek",
-      label: "Tugas & Projek P5",
-      shortLabel: "Tugas/P5",
-      href: "/siswa/projek",
-      icon: "check",
-      badge: String(pendingTaskCount),
-    },
-    {
       id: "ujian",
       label: "Ujian Online (CBT)",
       shortLabel: "Ujian",
@@ -105,10 +101,33 @@ export default async function SiswaLayout({
       badge: String(openExamCount),
     },
     {
-      id: "verifikasi",
-      label: "Cek Dokumen / Rapor",
-      shortLabel: "Rapor QR",
-      href: "/verifikasi",
+      id: "rapor",
+      label: "Nilai, SKK & E-Rapor",
+      shortLabel: "Rapor",
+      href: "/siswa/rapor",
+      icon: "check",
+    },
+    {
+      id: "projek",
+      label: "Tugas & Projek P5",
+      shortLabel: "Tugas/P5",
+      href: "/siswa/projek",
+      icon: "akademik",
+      badge: String(pendingTaskCount),
+    },
+    {
+      id: "keuangan",
+      label: "SPP & Subsidi BOP",
+      shortLabel: "Biaya",
+      href: "/siswa/keuangan",
+      icon: "wallet",
+      badge: String(student.invoices.length),
+    },
+    {
+      id: "dokumen",
+      label: "Surat & Kartu Digital",
+      shortLabel: "Surat",
+      href: "/siswa/dokumen",
       icon: "ppdb",
     },
   ];

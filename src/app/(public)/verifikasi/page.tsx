@@ -1,6 +1,8 @@
+import Link from "next/link";
 import { QrCode, ShieldCheck, AlertTriangle, Clock } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { formatDateId } from "@/lib/skk";
+import { generateQrDataUri } from "@/lib/qr";
 
 export const dynamic = "force-dynamic";
 
@@ -12,13 +14,18 @@ export default async function VerifikasiPage({
   const params = await searchParams;
   const kode = params.kode?.trim().toUpperCase() ?? "";
 
-  const doc = kode
-    ? await prisma.digitalDocument.findFirst({
-        where: {
-          OR: [{ verifyCode: kode }, { docNumber: kode }],
-        },
-      })
-    : null;
+  const [institution, doc] = await Promise.all([
+    prisma.institutionSetting.findUnique({ where: { id: "default" } }),
+    kode
+      ? prisma.digitalDocument.findFirst({
+          where: {
+            OR: [{ verifyCode: kode }, { docNumber: kode }],
+          },
+        })
+      : Promise.resolve(null),
+  ]);
+
+  const qrUri = doc ? generateQrDataUri(`/verifikasi/${doc.verifyCode}`) : null;
 
   return (
     <div className="mx-auto max-w-3xl space-y-6 px-4 py-10">
@@ -31,14 +38,16 @@ export default async function VerifikasiPage({
             Verifikasi Keaslian Dokumen PKBM
           </h1>
           <p className="mt-1 text-sm text-slate-600">
-            Masukkan Kode Verifikasi QR atau Nomor Surat untuk memastikan keabsahan
-            Surat Keterangan Aktif, E-Rapor Kesetaraan, maupun SKL.
+            Pindai QR Code atau masukkan Kode Verifikasi / Nomor Surat untuk
+            memastikan keabsahan Surat Keterangan Aktif, E-Rapor Kesetaraan, SKL,
+            maupun Sertifikat Keterampilan.
           </p>
         </div>
       </div>
 
       <form
         method="GET"
+        action="/verifikasi"
         className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:flex-row"
       >
         <input
@@ -46,32 +55,39 @@ export default async function VerifikasiPage({
           required
           defaultValue={kode}
           placeholder="Contoh: TM-2026-AKTIF-001"
-          className="flex-1 rounded-xl border border-slate-300 px-3.5 py-2.5 font-mono text-sm uppercase"
+          className="min-h-11 flex-1 rounded-xl border border-slate-300 px-3.5 font-mono text-sm uppercase"
         />
         <button
           type="submit"
-          className="rounded-xl bg-navy-900 px-5 py-2.5 text-sm font-semibold text-white hover:bg-navy-800"
+          className="min-h-11 rounded-xl bg-navy-900 px-5 text-sm font-semibold text-white hover:bg-navy-800"
         >
           Verifikasi Dokumen
         </button>
       </form>
 
       <p className="text-xs text-slate-500">
-        Contoh kode uji coba:{" "}
-        <a
-          href="/verifikasi?kode=TM-2026-AKTIF-001"
+        Contoh tautan QR resmi:{" "}
+        <Link
+          href="/verifikasi/TM-2026-AKTIF-001"
           className="font-mono font-semibold text-navy-900 underline"
         >
           TM-2026-AKTIF-001
-        </a>{" "}
-        (Sah) atau{" "}
-        <a
-          href="/verifikasi?kode=TM-2026-RAPOR-002"
+        </Link>{" "}
+        (Surat Aktif Sah),{" "}
+        <Link
+          href="/verifikasi/TM-2026-RAPOR-001"
+          className="font-mono font-semibold text-navy-900 underline"
+        >
+          TM-2026-RAPOR-001
+        </Link>{" "}
+        (E-Rapor Sah), atau{" "}
+        <Link
+          href="/verifikasi/TM-2026-RAPOR-002"
           className="font-mono font-semibold text-navy-900 underline"
         >
           TM-2026-RAPOR-002
-        </a>{" "}
-        (Menunggu Approval Kepala PKBM — coba setujui lewat Portal Kepala PKBM!).
+        </Link>{" "}
+        (Menunggu TTD Kepala PKBM).
       </p>
 
       {kode && !doc && (
@@ -80,8 +96,8 @@ export default async function VerifikasiPage({
           <div>
             <p className="font-bold">Dokumen tidak ditemukan dalam sistem kami</p>
             <p className="mt-0.5 text-xs">
-              Periksa kembali kode verifikasi atau hubungi sekretariat resmi PKBM
-              Tunas Mandiri.
+              Periksa kembali kode verifikasi atau hubungi sekretariat resmi{" "}
+              {institution?.name ?? "PKBM Tunas Mandiri"}.
             </p>
           </div>
         </div>
@@ -97,21 +113,38 @@ export default async function VerifikasiPage({
                 : "border-red-200 bg-red-50/70"
           }`}
         >
-          <div className="flex items-center gap-2.5">
-            {doc.status === "VALID" ? (
-              <ShieldCheck className="h-6 w-6 text-emerald-700" />
-            ) : doc.status === "PENDING_APPROVAL" ? (
-              <Clock className="h-6 w-6 text-amber-700" />
-            ) : (
-              <AlertTriangle className="h-6 w-6 text-red-700" />
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="flex items-center gap-2.5">
+              {doc.status === "VALID" ? (
+                <ShieldCheck className="h-7 w-7 text-emerald-700" />
+              ) : doc.status === "PENDING_APPROVAL" ? (
+                <Clock className="h-7 w-7 text-amber-700" />
+              ) : (
+                <AlertTriangle className="h-7 w-7 text-red-700" />
+              )}
+              <div>
+                <h2 className="font-display text-lg font-bold text-slate-900">
+                  {doc.status === "VALID"
+                    ? "DOKUMEN SAH & TERVERIFIKASI"
+                    : doc.status === "PENDING_APPROVAL"
+                      ? "DOKUMEN MENUNGGU PENGESAHAN KEPALA PKBM"
+                      : "DOKUMEN DICABUT / TIDAK BERLAKU"}
+                </h2>
+                <p className="text-xs text-slate-600">
+                  Diterbitkan oleh {institution?.name ?? "PKBM Tunas Mandiri"} •
+                  NPSN {institution?.npsn ?? "P9984210"}
+                </p>
+              </div>
+            </div>
+
+            {qrUri && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={qrUri}
+                alt={`QR ${doc.verifyCode}`}
+                className="h-20 w-20 rounded-xl border border-slate-200 bg-white p-1.5"
+              />
             )}
-            <h2 className="font-display text-lg font-bold text-slate-900">
-              {doc.status === "VALID"
-                ? "DOKUMEN SAH & TERVERIFIKASI"
-                : doc.status === "PENDING_APPROVAL"
-                  ? "DOKUMEN MENUNGGU PENGESAHAN KEPALA PKBM"
-                  : "DOKUMEN DICABUT / TIDAK BERLAKU"}
-            </h2>
           </div>
 
           <dl className="mt-4 grid gap-3 rounded-xl bg-white p-4 text-sm sm:grid-cols-2">
@@ -126,13 +159,17 @@ export default async function VerifikasiPage({
               </dd>
             </div>
             <div>
-              <dt className="text-xs text-slate-500">Nama Warga Belajar</dt>
-              <dd className="font-semibold text-slate-900">{doc.recipientName}</dd>
+              <dt className="text-xs text-slate-500">Nama Pemilik Dokumen</dt>
+              <dd className="font-semibold text-slate-900">
+                {doc.recipientName}
+              </dd>
             </div>
             <div>
-              <dt className="text-xs text-slate-500">NISN (Tersamarkan sebagian)</dt>
+              <dt className="text-xs text-slate-500">
+                NISN (Disamarkan sesuai UU PDP)
+              </dt>
               <dd className="font-mono text-slate-700">
-                {doc.recipientNisn.slice(0, 4)}****{doc.recipientNisn.slice(-2)}
+                {`${doc.recipientNisn.slice(0, 4)}****${doc.recipientNisn.slice(-2)}`}
               </dd>
             </div>
             <div>
@@ -144,9 +181,13 @@ export default async function VerifikasiPage({
             <div>
               <dt className="text-xs text-slate-500">Disahkan Oleh</dt>
               <dd className="text-slate-700">
-                {doc.approvedBy
-                  ? `${doc.approvedBy} (${doc.approvedAt ? formatDateId(doc.approvedAt) : "-"})`
-                  : "Belum disahkan"}
+                {doc.status === "VALID" && doc.approvedBy
+                  ? `${doc.approvedBy} (${
+                      doc.approvedAt ? formatDateId(doc.approvedAt) : "-"
+                    })`
+                  : doc.status === "REVOKED"
+                    ? "Dicabut oleh Lembaga"
+                    : "Belum disahkan"}
               </dd>
             </div>
           </dl>

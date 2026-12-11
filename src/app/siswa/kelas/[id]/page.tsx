@@ -14,6 +14,7 @@ import { formatDateId, jpToSkk } from "@/lib/skk";
 import { buildSignedFileUrl } from "@/lib/storage";
 import { toSafeVideoEmbedUrl } from "@/lib/video";
 import { ModuleToggleButton } from "@/components/ModuleToggleButton";
+import { ModuleViewBeacon } from "@/components/ModuleViewBeacon";
 import { LazyVideoPlayer } from "@/components/LazyVideoPlayer";
 import {
   StudentSubmissionCard,
@@ -95,6 +96,14 @@ export default async function SiswaKelasDetailPage({
     select: { moduleId: true },
   });
   const completedModIds = new Set(progressRecords.map((p) => p.moduleId));
+  const viewRecords = await prisma.moduleView.findMany({
+    where: {
+      studentId: student.id,
+      moduleId: { in: ta.modules.map((m) => m.id) },
+    },
+    select: { moduleId: true },
+  });
+  const viewedModIds = new Set(viewRecords.map((v) => v.moduleId));
 
   const tasks: StudentTaskData[] = ta.assignments.map((asg) => {
     const sub = asg.submissions[0] ?? null;
@@ -235,6 +244,10 @@ export default async function SiswaKelasDetailPage({
                 key={mod.id}
                 className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs"
               >
+                <ModuleViewBeacon
+                  moduleId={mod.id}
+                  alreadyViewed={viewedModIds.has(mod.id) || completedModIds.has(mod.id)}
+                />
                 <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-3.5">
                   <div>
                     <span className="font-mono text-xs font-bold text-teal-700">
