@@ -4,6 +4,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireAdminApi } from "@/lib/admin-auth";
 import { buildCsvBuffer, buildXlsxBuffer } from "@/lib/xlsx";
+import { recordAuditLog } from "@/lib/audit";
 
 const actionSchema = z.discriminatedUnion("action", [
   z.object({
@@ -257,6 +258,15 @@ export async function POST(request: Request) {
           receiptNumber,
           rejectionReason: null,
         },
+      });
+      await recordAuditLog({
+        actorId: session.userId,
+        actorName: session.name,
+        actorRole: session.role,
+        action: "PAYMENT_VERIFIED",
+        targetType: "Invoice",
+        targetId: inv.id,
+        summary: `Menyetujui pembayaran "${inv.title}" & menerbitkan kuitansi ${receiptNumber}.`,
       });
       return NextResponse.json({ ok: true, invoice: updated });
     }

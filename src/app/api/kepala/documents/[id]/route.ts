@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { recordAuditLog } from "@/lib/audit";
 
 const approveSchema = z.object({
   status: z.enum(["VALID", "REVOKED"]),
@@ -51,6 +52,14 @@ export async function PATCH(
           data: { status: "APPROVED" },
         }),
       ]);
+      await recordAuditLog({
+        actorId: session.userId,
+        actorName: session.name,
+        actorRole: session.role,
+        action: "DOC_BATCH_APPROVED",
+        targetType: "DigitalDocument",
+        summary: `Mengesahkan batch ${ids.length} dokumen E-Rapor / Surat Digital QR.`,
+      });
     }
 
     return NextResponse.json({ ok: true, approvedCount: ids.length });
@@ -86,6 +95,16 @@ export async function PATCH(
       });
     }
     return doc;
+  });
+
+  await recordAuditLog({
+    actorId: session.userId,
+    actorName: session.name,
+    actorRole: session.role,
+    action: parsed.data.status === "VALID" ? "DOC_APPROVED" : "DOC_REVOKED",
+    targetType: "DigitalDocument",
+    targetId: updated.verifyCode,
+    summary: `${parsed.data.status === "VALID" ? "Mengesahkan" : "Mencabut"} dokumen ${updated.verifyCode} (${updated.title} — ${updated.recipientName}).`,
   });
 
   return NextResponse.json({ ok: true, document: updated });

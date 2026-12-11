@@ -81,6 +81,13 @@ export default async function AdminLayout({
       href: "/admin/cms",
       icon: "cms",
     },
+    {
+      id: "pengaturan",
+      label: "Pengaturan & Audit Log",
+      shortLabel: "Pengaturan",
+      href: "/admin/pengaturan",
+      icon: "users",
+    },
   ];
 
   return (

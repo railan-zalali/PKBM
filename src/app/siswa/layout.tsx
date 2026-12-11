@@ -130,6 +130,13 @@ export default async function SiswaLayout({
       href: "/siswa/dokumen",
       icon: "ppdb",
     },
+    {
+      id: "profil",
+      label: "Profil & Aplikasi PWA",
+      shortLabel: "Profil",
+      href: "/siswa/profil",
+      icon: "users",
+    },
   ];
 
   return (

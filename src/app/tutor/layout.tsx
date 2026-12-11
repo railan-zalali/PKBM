@@ -110,6 +110,13 @@ export default async function TutorLayout({
       href: "/tutor/kelas",
       icon: "akademik",
     },
+    {
+      id: "profil",
+      label: "Profil & Kata Sandi",
+      shortLabel: "Profil",
+      href: "/tutor/profil",
+      icon: "users",
+    },
   ];
 
   return (

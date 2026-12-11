@@ -8,6 +8,7 @@ import {
   getPpdbDocLabel,
   savePrivateFile,
 } from "@/lib/storage";
+import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 
 const ppdbCreateSchema = z.object({
   fullName: z.string().trim().min(3, "Nama lengkap minimal 3 karakter"),
@@ -63,6 +64,18 @@ async function generateUniqueRegCode(): Promise<string> {
 }
 
 export async function POST(request: Request) {
+  const rl = checkRateLimit({
+    key: `ppdb-submit:${getClientIp(request)}`,
+    limit: 10,
+    windowMs: 60_000,
+  });
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: "Terlalu banyak pengiriman formulir. Mohon tunggu sebentar." },
+      { status: 429, headers: { "Retry-After": String(rl.retryAfterSec) } },
+    );
+  }
+
   const savedKeys: string[] = [];
   try {
     // Check if an open PPDB wave exists (when waves are configured)

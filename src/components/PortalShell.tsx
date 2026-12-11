@@ -76,6 +76,11 @@ export function PortalShell({
 
   async function handleLogout() {
     setLoggingOut(true);
+    if (typeof navigator !== "undefined" && navigator.serviceWorker?.controller) {
+      navigator.serviceWorker.controller.postMessage({
+        type: "CLEAR_USER_CACHE",
+      });
+    }
     await fetch("/api/auth/logout", { method: "POST" });
     router.push("/masuk");
     router.refresh();

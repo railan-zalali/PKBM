@@ -25,6 +25,7 @@ import {
 import { generateQrMatrix, generateQrSvg } from "../src/lib/qr";
 import { buildReceiptPdf } from "../src/lib/pdf";
 import { buildCsvBuffer, buildXlsxBuffer } from "../src/lib/xlsx";
+import { checkRateLimit, resetRateLimitKey } from "../src/lib/rate-limit";
 
 async function main() {
   // 1. Password hashing & timing-safe verification
@@ -224,7 +225,17 @@ async function main() {
     "CSV must include UTF-8 BOM and quote commas",
   );
 
-  // 8. Seeded database sanity checks (Sprint 1–5 models)
+  // 8. Sprint 6 sliding-window rate limiter
+  const rlKey = "smoke:rl-test";
+  resetRateLimitKey(rlKey);
+  assert.equal(checkRateLimit({ key: rlKey, limit: 2, windowMs: 10_000 }).allowed, true);
+  assert.equal(checkRateLimit({ key: rlKey, limit: 2, windowMs: 10_000 }).allowed, true);
+  const blocked = checkRateLimit({ key: rlKey, limit: 2, windowMs: 10_000 });
+  assert.equal(blocked.allowed, false, "3rd call above limit=2 must be rate-limited");
+  assert.ok(blocked.retryAfterSec >= 1);
+  resetRateLimitKey(rlKey);
+
+  // 9. Seeded database sanity checks (Sprint 1–6 models)
   const prisma = new PrismaClient();
   try {
     const [
@@ -279,11 +290,15 @@ async function main() {
       "Seeded UPK exam must contain all 4 AKM question types",
     );
     assert.equal(validDoc?.status, "VALID", "Sample QR verification document must be VALID");
-    const [gradeCount, reportCount] = await Promise.all([
+    const [gradeCount, reportCount, auditCount] = await Promise.all([
       prisma.subjectGrade.count(),
       prisma.reportCard.count(),
+      prisma.auditLog.count(),
     ]);
-    assert.ok(gradeCount >= 2 && reportCount >= 2, "Sprint 5 grades & report cards must be seeded");
+    assert.ok(
+      gradeCount >= 2 && reportCount >= 2 && auditCount >= 1,
+      "Sprint 5–6 grades, report cards & audit logs must be seeded",
+    );
   } finally {
     await prisma.$disconnect();
   }

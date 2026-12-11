@@ -1195,6 +1195,42 @@ async function main() {
     }
   }
 
+  // Initial Audit Logs (Sprint 6)
+  const auditCount = await prisma.auditLog.count();
+  if (auditCount === 0) {
+    await prisma.auditLog.createMany({
+      data: [
+        {
+          actorId: kepalaUser.id,
+          actorName: kepalaUser.name,
+          actorRole: "KEPALA_PKBM",
+          action: "DOC_APPROVED",
+          targetType: "DigitalDocument",
+          targetId: "TM-2026-AKTIF-001",
+          summary: "Mengesahkan Surat Keterangan Aktif Belajar (TM-2026-AKTIF-001) a.n. Dimas Pratama.",
+        },
+        {
+          actorId: kepalaUser.id,
+          actorName: kepalaUser.name,
+          actorRole: "KEPALA_PKBM",
+          action: "DOC_APPROVED",
+          targetType: "DigitalDocument",
+          targetId: "TM-2026-RAPOR-001",
+          summary: "Mengesahkan E-Rapor Kesetaraan Semester Ganjil (TM-2026-RAPOR-001) a.n. Dimas Pratama.",
+        },
+        {
+          actorId: adminUser.id,
+          actorName: adminUser.name,
+          actorRole: "ADMIN",
+          action: "PAYMENT_VERIFIED",
+          targetType: "Invoice",
+          targetId: "inv-dimas-nov-2026",
+          summary: "Memverifikasi pembayaran SPP November 2026 & menerbitkan KWT-2026-0001.",
+        },
+      ],
+    });
+  }
+
   console.log("Seed selesai!", {
     admin: adminUser.email,
     kepala: kepalaUser.email,

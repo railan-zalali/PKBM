@@ -524,3 +524,15 @@ model FaqItem {
   answer     String
   orderIndex Int    @default(1)
 }
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?
+  actorName  String
+  actorRole  String
+  action     String // e.g. PAYMENT_VERIFIED, DOC_APPROVED, USER_PASSWORD_RESET, DAPODIK_EXPORT, PROFILE_CORRECTION_REQ
+  targetType String
+  targetId   String?
+  summary    String
+  createdAt  DateTime @default(now())
+}

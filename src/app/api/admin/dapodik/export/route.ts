@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { buildCsvBuffer, buildXlsxBuffer } from "@/lib/xlsx";
+import { recordAuditLog } from "@/lib/audit";
 
 export async function GET(request: Request) {
   const session = await getSession();
@@ -212,6 +213,15 @@ export async function GET(request: Request) {
       ];
     });
   }
+
+  await recordAuditLog({
+    actorId: session.userId,
+    actorName: session.name,
+    actorRole: session.role,
+    action: "DAPODIK_EXPORT",
+    targetType: "DapodikExport",
+    summary: `Mengunduh file bantu Dapodik (${exportType.toUpperCase()} - .${format}) sebanyak ${rows.length} baris.`,
+  });
 
   if (format === "csv") {
     const buf = buildCsvBuffer(headers, rows);
