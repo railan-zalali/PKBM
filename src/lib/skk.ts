@@ -40,3 +40,44 @@ export function formatDateId(date: Date | string): string {
     year: "numeric",
   }).format(d);
 }
+
+const ROMAN_MONTHS = [
+  "I",
+  "II",
+  "III",
+  "IV",
+  "V",
+  "VI",
+  "VII",
+  "VIII",
+  "IX",
+  "X",
+  "XI",
+  "XII",
+] as const;
+
+export function getRomanMonth(date: Date = new Date()): string {
+  return ROMAN_MONTHS[date.getMonth()] ?? "I";
+}
+
+export function normalizeAssignmentScoreTo100(
+  score: number | null | undefined,
+  maxScore: number | null | undefined,
+): number {
+  const raw = Number(score ?? 0);
+  const max = Number(maxScore ?? 100);
+  if (max <= 0) return 0;
+  return Math.round(Math.max(0, Math.min(100, (raw / max) * 100)) * 10) / 10;
+}
+
+export function pickActiveEnrollment<
+  T extends {
+    id: string;
+    classroom: { academicYear?: { isActive: boolean } | null };
+  },
+>(enrollments: readonly T[]): T | undefined {
+  return (
+    enrollments.find((e) => e.classroom.academicYear?.isActive === true) ??
+    enrollments[0]
+  );
+}

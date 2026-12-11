@@ -447,10 +447,19 @@ export function buildLetterPdf(input: {
 
   const lines = wrapText(input.bodyText, 78);
   for (const ln of lines) {
+    if (y > PAGE_H - 145) {
+      pdf.addPage();
+      y = 50;
+    }
     pdf.text(ln, 40, y, { size: 10.5 });
     y += 15;
   }
   y += 25;
+
+  if (y > PAGE_H - 135) {
+    pdf.addPage();
+    y = 50;
+  }
 
   // QR & Signature block
   pdf.drawQr(input.verifyUrl, 40, y, 80);

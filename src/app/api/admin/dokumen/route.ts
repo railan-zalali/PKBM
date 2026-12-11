@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireAdminApi } from "@/lib/admin-auth";
+import { getRomanMonth, pickActiveEnrollment } from "@/lib/skk";
 
 const actionSchema = z.discriminatedUnion("action", [
   z.object({
@@ -18,13 +19,24 @@ const actionSchema = z.discriminatedUnion("action", [
     bodyText: z.string().trim().optional(),
   }),
   z.object({
+    action: z.literal("rejectRequest"),
+    documentId: z.string().min(1),
+    rejectionNote: z
+      .string()
+      .trim()
+      .min(4, "Tuliskan alasan penolakan minimal 4 karakter")
+      .max(400),
+  }),
+  z.object({
     action: z.literal("revokeDocument"),
     documentId: z.string().min(1),
   }),
 ]);
 
 async function generateOfficialCodes(docType: string) {
-  const year = new Date().getFullYear();
+  const now = new Date();
+  const year = now.getFullYear();
+  const romanMonth = getRomanMonth(now);
   const count = await prisma.digitalDocument.count();
   const suffix = crypto.randomBytes(2).toString("hex").toUpperCase();
   const shortType =
@@ -35,7 +47,7 @@ async function generateOfficialCodes(docType: string) {
         : docType;
 
   return {
-    docNumber: `${String(count + 50).padStart(3, "0")}/PKBM-TM/${shortType}/XII/${year}`,
+    docNumber: `${String(count + 50).padStart(3, "0")}-${suffix}/PKBM-TM/${shortType}/${romanMonth}/${year}`,
     verifyCode: `TM-${year}-${shortType}-${String(count + 1).padStart(3, "0")}${suffix}`,
   };
 }
@@ -77,7 +89,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const activeEnrollment = student.enrollments[0];
+    const activeEnrollment = pickActiveEnrollment(student.enrollments);
     const room = activeEnrollment?.classroom;
     const codes = await generateOfficialCodes(data.docType);
 
@@ -142,7 +154,28 @@ export async function POST(request: Request) {
         docNumber: codes.docNumber,
         verifyCode: codes.verifyCode,
         ...(data.bodyText ? { bodyText: data.bodyText } : {}),
+        rejectionNote: null,
         status: "PENDING_APPROVAL",
+      },
+    });
+    return NextResponse.json({ ok: true, document: updated });
+  }
+
+  if (data.action === "rejectRequest") {
+    const existing = await prisma.digitalDocument.findUnique({
+      where: { id: data.documentId },
+    });
+    if (!existing) {
+      return NextResponse.json(
+        { error: "Dokumen tidak ditemukan." },
+        { status: 404 },
+      );
+    }
+    const updated = await prisma.digitalDocument.update({
+      where: { id: existing.id },
+      data: {
+        status: "REJECTED",
+        rejectionNote: data.rejectionNote,
       },
     });
     return NextResponse.json({ ok: true, document: updated });

@@ -80,7 +80,7 @@ export default async function TutorDashboardPage() {
           </Link>
           <Link
             href="/tutor/tugas"
-            className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-amber-600 px-4 text-xs font-semibold text-white hover:bg-amber-700"
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-amber-700 px-4 text-xs font-semibold text-white hover:bg-amber-800"
           >
             Quick Grader ({ungradedSubmissions.length})
           </Link>
@@ -165,7 +165,7 @@ export default async function TutorDashboardPage() {
                 </div>
                 <Link
                   href="/tutor/tugas"
-                  className="inline-flex min-h-9 items-center rounded-xl bg-amber-600 px-3 text-xs font-semibold text-white hover:bg-amber-700"
+                  className="inline-flex min-h-9 items-center rounded-xl bg-amber-700 px-3 text-xs font-semibold text-white hover:bg-amber-800"
                 >
                   Nilai Sekarang
                 </Link>

@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { pickActiveEnrollment } from "@/lib/skk";
 
 const requestSchema = z.object({
   docType: z.enum(["SURAT_AKTIF", "SKL", "SERTIFIKAT"]),
@@ -45,7 +46,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Profil tidak ditemukan." }, { status: 404 });
   }
 
-  const room = student.enrollments[0]?.classroom;
+  const room = pickActiveEnrollment(student.enrollments)?.classroom;
   const year = new Date().getFullYear();
   const token = crypto.randomBytes(3).toString("hex").toUpperCase();
   const titleMap: Record<string, string> = {

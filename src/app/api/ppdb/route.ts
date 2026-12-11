@@ -41,7 +41,11 @@ const ppdbCreateSchema = z.object({
   guardianName: z.string().trim().optional().or(z.literal("")),
   guardianPhone: z.string().trim().optional().or(z.literal("")),
   occupation: z.string().trim().optional().or(z.literal("")),
-  programCode: z.enum(["PAKET_B", "PAKET_C"]),
+  programCode: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .regex(/^[A-Z0-9_]{3,20}$/, "Program pendidikan tidak valid"),
   entryType: z.enum(["BARU", "PINDAHAN"]),
   fundingRequest: z.enum(["BOP_GRATIS", "MANDIRI_BERBAYAR"]),
   previousSchool: z.string().trim().min(3, "Asal sekolah/ijazah terakhir wajib diisi"),
@@ -51,16 +55,14 @@ const ppdbCreateSchema = z.object({
 async function generateUniqueRegCode(): Promise<string> {
   const year = new Date().getFullYear();
   const count = await prisma.ppdbApplication.count();
-  for (let offset = 1; offset <= 10; offset++) {
-    const candidate = `PPDB-${year}-${String(count + offset).padStart(4, "0")}`;
-    const exists = await prisma.ppdbApplication.findUnique({
-      where: { regCode: candidate },
-      select: { id: true },
-    });
-    if (!exists) return candidate;
-  }
-  const suffix = crypto.randomBytes(3).toString("hex").toUpperCase();
-  return `PPDB-${year}-${suffix}`;
+  const rand = crypto.randomBytes(2).toString("hex").toUpperCase();
+  const candidate = `PPDB-${year}-${String(count + 1).padStart(4, "0")}-${rand}`;
+  const exists = await prisma.ppdbApplication.findUnique({
+    where: { regCode: candidate },
+    select: { id: true },
+  });
+  if (!exists) return candidate;
+  return `PPDB-${year}-${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
 }
 
 export async function POST(request: Request) {
@@ -78,18 +80,38 @@ export async function POST(request: Request) {
 
   const savedKeys: string[] = [];
   try {
-    // Check if an open PPDB wave exists (when waves are configured)
-    const [waveCount, openWave] = await Promise.all([
+    // Check if an open PPDB wave exists & enforce date window + quota
+    const [waveCount, openWaves] = await Promise.all([
       prisma.ppdbWave.count(),
-      prisma.ppdbWave.findFirst({
+      prisma.ppdbWave.findMany({
         where: { isOpen: true },
+        include: { _count: { select: { applications: true } } },
         orderBy: { createdAt: "desc" },
       }),
     ]);
 
-    if (waveCount > 0 && !openWave) {
+    const todayIso = new Date().toLocaleDateString("en-CA", {
+      timeZone: "Asia/Jakarta",
+    });
+
+    const eligibleWave =
+      openWaves.find(
+        (w) =>
+          todayIso >= w.startDate &&
+          todayIso <= w.endDate &&
+          w._count.applications < w.quota,
+      ) ??
+      openWaves.find((w) => w._count.applications < w.quota) ??
+      null;
+
+    if (waveCount > 0 && !eligibleWave) {
+      const quotaFull = openWaves.length > 0 && openWaves.every((w) => w._count.applications >= w.quota);
       return NextResponse.json(
-        { error: "Pendaftaran PPDB saat ini sedang ditutup oleh Admin PKBM." },
+        {
+          error: quotaFull
+            ? "Kuota gelombang pendaftaran PPDB saat ini sudah penuh. Hubungi Admin PKBM."
+            : "Pendaftaran PPDB saat ini sedang ditutup oleh Admin PKBM.",
+        },
         { status: 400 },
       );
     }
@@ -148,6 +170,52 @@ export async function POST(request: Request) {
       );
     }
 
+    // Validate against active Program table (supports extensible PAKET_A / VOKASI etc.)
+    const activeProgram = await prisma.program.findFirst({
+      where: { code: parsed.data.programCode, isActive: true },
+      select: { id: true, code: true },
+    });
+    if (!activeProgram) {
+      return NextResponse.json(
+        { error: "Program pendidikan yang dipilih tidak ditemukan atau tidak aktif." },
+        { status: 400 },
+      );
+    }
+
+    // Prevent duplicate active PPDB application or active student with same NIK
+    const [existingActiveApp, existingStudent] = await Promise.all([
+      prisma.ppdbApplication.findFirst({
+        where: {
+          nik: parsed.data.nik,
+          status: { in: ["BARU", "PERLU_PERBAIKAN", "TERVERIFIKASI", "DITERIMA"] },
+        },
+        select: { regCode: true },
+      }),
+      prisma.studentProfile.findUnique({
+        where: { nik: parsed.data.nik },
+        select: { id: true },
+      }),
+    ]);
+
+    if (existingStudent) {
+      return NextResponse.json(
+        {
+          error:
+            "NIK ini sudah terdaftar sebagai Warga Belajar aktif. Silakan masuk ke Portal LMS atau hubungi Admin PKBM.",
+        },
+        { status: 409 },
+      );
+    }
+    if (existingActiveApp) {
+      return NextResponse.json(
+        {
+          error:
+            "NIK ini sudah memiliki pendaftaran PPDB aktif. Silakan pantau melalui halaman Lacak Status PPDB.",
+        },
+        { status: 409 },
+      );
+    }
+
     const regCode = await generateUniqueRegCode();
 
     // Save any uploaded documents into private storage first
@@ -185,7 +253,7 @@ export async function POST(request: Request) {
     const application = await prisma.ppdbApplication.create({
       data: {
         regCode,
-        waveId: openWave?.id ?? null,
+        waveId: eligibleWave?.id ?? null,
         fullName: parsed.data.fullName,
         nik: parsed.data.nik,
         nisn: parsed.data.nisn || null,
@@ -217,12 +285,32 @@ export async function POST(request: Request) {
           })),
         },
       },
-      include: { documents: true },
+      select: {
+        regCode: true,
+        fullName: true,
+        birthDate: true,
+        programCode: true,
+        status: true,
+        _count: { select: { documents: true } },
+      },
     });
 
-    return NextResponse.json({ ok: true, application }, { status: 201 });
+    // UU PDP data minimization: never leak internal fileKey or raw NIK in HTTP response
+    return NextResponse.json(
+      {
+        ok: true,
+        application: {
+          regCode: application.regCode,
+          fullName: application.fullName,
+          birthDate: application.birthDate,
+          programCode: application.programCode,
+          status: application.status,
+          uploadedCount: application._count.documents,
+        },
+      },
+      { status: 201 },
+    );
   } catch (err) {
-    // Cleanup orphaned uploaded files on error
     await Promise.all(savedKeys.map((k) => deletePrivateFile(k)));
     const message =
       err instanceof Error ? err.message : "Gagal menyimpan pendaftaran PPDB.";
@@ -235,6 +323,18 @@ export async function POST(request: Request) {
 }
 
 export async function GET(request: Request) {
+  const rl = checkRateLimit({
+    key: `ppdb-track:${getClientIp(request)}`,
+    limit: 15,
+    windowMs: 60_000,
+  });
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: "Terlalu banyak percobaan pelacakan. Mohon tunggu sebentar." },
+      { status: 429, headers: { "Retry-After": String(rl.retryAfterSec) } },
+    );
+  }
+
   const { searchParams } = new URL(request.url);
   const regCode = searchParams.get("regCode")?.trim().toUpperCase();
   const birthDate = searchParams.get("birthDate")?.trim();

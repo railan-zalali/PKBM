@@ -121,7 +121,8 @@ export async function GET(
     let enrollment = doc.reportCard?.enrollment ?? null;
     if (!enrollment && doc.studentId) {
       enrollment = await prisma.enrollment.findFirst({
-        where: { studentId: doc.studentId },
+        where: { studentId: doc.studentId, status: "AKTIF" },
+        orderBy: { classroom: { academicYear: { isActive: "desc" } } },
         include: {
           student: {
             include: {
@@ -180,9 +181,15 @@ export async function GET(
       };
     });
 
+    const allClassroomSessionIds = new Set(
+      (enrollment?.classroom.teachingAssignments ?? []).flatMap((ta) =>
+        ta.sessions.map((s) => s.id),
+      ),
+    );
     const hadirCount =
-      enrollment?.student.attendances.filter((a) => a.status === "HADIR")
-        .length ?? 0;
+      enrollment?.student.attendances.filter(
+        (a) => a.status === "HADIR" && allClassroomSessionIds.has(a.sessionId),
+      ).length ?? 0;
 
     const pdfBuf = buildReportCardPdf({
       institution: instInfo,

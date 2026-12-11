@@ -1,9 +1,14 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Award, Download, ShieldCheck, ExternalLink, Clock } from "lucide-react";
-import { getSession } from "@/lib/auth";
+import { getRequestOrigin, getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { calculateTotalSkk, formatDateId, type LearningMode } from "@/lib/skk";
+import {
+  calculateTotalSkk,
+  formatDateId,
+  pickActiveEnrollment,
+  type LearningMode,
+} from "@/lib/skk";
 import { generateQrDataUri } from "@/lib/qr";
 
 export const dynamic = "force-dynamic";
@@ -48,7 +53,8 @@ export default async function SiswaRaporPage() {
 
   if (!student) redirect("/masuk");
 
-  const activeEnrollment = student.enrollments[0];
+  const origin = await getRequestOrigin();
+  const activeEnrollment = pickActiveEnrollment(student.enrollments);
   const classroom = activeEnrollment?.classroom;
   const reportCard = activeEnrollment?.reportCard;
   const linkedDoc =
@@ -129,7 +135,7 @@ export default async function SiswaRaporPage() {
             {linkedDoc.status === "VALID" && (
               // eslint-disable-next-line @next/next/no-img-element
               <img
-                src={generateQrDataUri(`/verifikasi/${linkedDoc.verifyCode}`)}
+                src={generateQrDataUri(`${origin}/verifikasi/${linkedDoc.verifyCode}`)}
                 alt="QR E-Rapor"
                 className="h-16 w-16 shrink-0 rounded-xl border border-emerald-200 bg-white p-1"
               />

@@ -1,6 +1,10 @@
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
-import { readPrivateFile, verifyFileAccessToken } from "@/lib/storage";
+import {
+  readPrivateFile,
+  sanitizeDispositionFilename,
+  verifyFileAccessToken,
+} from "@/lib/storage";
 
 function guessContentType(fileKey: string): string {
   const lower = fileKey.toLowerCase();
@@ -52,7 +56,8 @@ export async function GET(
       "Content-Length": String(buffer.byteLength),
       "Cache-Control": "private, no-store, max-age=0",
       "X-Content-Type-Options": "nosniff",
-      "Content-Disposition": `inline; filename="${key[key.length - 1]}"`,
+      "Content-Security-Policy": "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; sandbox",
+      "Content-Disposition": `inline; filename="${sanitizeDispositionFilename(key[key.length - 1] ?? "berkas")}"`,
     },
   });
 }

@@ -20,6 +20,7 @@ export interface StudentTaskData {
   description: string;
   subjectName: string;
   dueAtLabel: string;
+  isOverdue?: boolean;
   maxScore: number;
   submission: {
     answerText: string | null;
@@ -28,6 +29,7 @@ export interface StudentTaskData {
     score: number | null;
     feedback: string | null;
     submittedAtLabel: string;
+    isLate?: boolean;
   } | null;
 }
 
@@ -131,21 +133,32 @@ export function StudentSubmissionCard({ task }: { task: StudentTaskData }) {
           </h3>
         </div>
 
-        {isGraded ? (
-          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-800">
-            <CheckCircle2 className="h-3.5 w-3.5" />
-            Nilai: {task.submission?.score} / {task.maxScore}
-          </span>
-        ) : task.submission ? (
-          <span className="inline-flex items-center gap-1 rounded-full bg-teal-100 px-3 py-1 text-xs font-bold text-teal-800">
-            <Clock className="h-3.5 w-3.5" />
-            Terkumpul
-          </span>
-        ) : (
-          <span className="rounded-full bg-amber-50 px-3 py-1 text-xs font-bold text-amber-800">
-            Belum Dikumpulkan
-          </span>
-        )}
+        <div className="flex flex-wrap items-center gap-1.5">
+          {task.submission?.isLate && (
+            <span className="rounded-full bg-rose-100 px-2.5 py-1 text-[11px] font-bold text-rose-800">
+              Terlambat Dikumpulkan
+            </span>
+          )}
+          {isGraded ? (
+            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-800">
+              <CheckCircle2 className="h-3.5 w-3.5" />
+              Nilai: {task.submission?.score} / {task.maxScore}
+            </span>
+          ) : task.submission ? (
+            <span className="inline-flex items-center gap-1 rounded-full bg-teal-100 px-3 py-1 text-xs font-bold text-teal-800">
+              <Clock className="h-3.5 w-3.5" />
+              Terkumpul
+            </span>
+          ) : task.isOverdue ? (
+            <span className="rounded-full bg-rose-50 px-3 py-1 text-xs font-bold text-rose-800 ring-1 ring-rose-200">
+              Lewat Tenggat (Masih Dapat Dikumpulkan)
+            </span>
+          ) : (
+            <span className="rounded-full bg-amber-50 px-3 py-1 text-xs font-bold text-amber-800">
+              Belum Dikumpulkan
+            </span>
+          )}
+        </div>
       </div>
 
       <p className="mt-2 whitespace-pre-line text-xs text-slate-600">
@@ -263,7 +276,7 @@ export function StudentSubmissionCard({ task }: { task: StudentTaskData }) {
             <button
               type="submit"
               disabled={submitting || compressing}
-              className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-amber-600 px-4 text-xs font-semibold text-white hover:bg-amber-700 disabled:opacity-50"
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-amber-700 px-4 text-xs font-semibold text-white hover:bg-amber-800 disabled:opacity-50"
             >
               <Send className="h-3.5 w-3.5" />
               {submitting ? "Mengirim..." : "Kumpul Tugas"}

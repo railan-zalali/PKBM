@@ -27,14 +27,23 @@ export async function POST(request: Request) {
     );
   }
 
-  const year = await prisma.$transaction(async (tx) => {
-    if (parsed.data.isActive) {
-      await tx.academicYear.updateMany({ data: { isActive: false } });
-    }
-    return tx.academicYear.create({ data: parsed.data });
-  });
+  try {
+    const year = await prisma.$transaction(async (tx) => {
+      if (parsed.data.isActive) {
+        await tx.academicYear.updateMany({ data: { isActive: false } });
+      }
+      return tx.academicYear.create({ data: parsed.data });
+    });
 
-  return NextResponse.json({ ok: true, year }, { status: 201 });
+    return NextResponse.json({ ok: true, year }, { status: 201 });
+  } catch {
+    return NextResponse.json(
+      {
+        error: `Tahun ajaran ${parsed.data.name} semester ${parsed.data.semester} sudah ada.`,
+      },
+      { status: 409 },
+    );
+  }
 }
 
 export async function PATCH(request: Request) {

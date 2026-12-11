@@ -21,8 +21,12 @@ const actionSchema = z.discriminatedUnion("action", [
     name: z.string().trim().min(3, "Nama minimal 3 karakter"),
     email: z.string().trim().email("Format email tidak valid"),
     phone: z.string().trim().optional(),
-    role: z.enum(["ADMIN", "KEPALA_PKBM"]),
+  role: z.enum(["ADMIN", "KEPALA_PKBM"]),
     password: z.string().min(6, "Kata sandi minimal 6 karakter"),
+  }),
+  z.object({
+    action: z.literal("resolveCorrection"),
+    auditLogId: z.string().min(1),
   }),
 ]);
 
@@ -49,7 +53,10 @@ export async function POST(request: Request) {
 
     await prisma.user.update({
       where: { id: target.id },
-      data: { passwordHash: hashPassword(data.newPassword) },
+      data: {
+        passwordHash: hashPassword(data.newPassword),
+        sessionVersion: { increment: 1 },
+      },
     });
 
     await recordAuditLog({
@@ -80,7 +87,10 @@ export async function POST(request: Request) {
 
     await prisma.user.update({
       where: { id: target.id },
-      data: { isActive: data.isActive },
+      data: {
+        isActive: data.isActive,
+        ...(!data.isActive ? { sessionVersion: { increment: 1 } } : {}),
+      },
     });
 
     await recordAuditLog({
@@ -93,6 +103,14 @@ export async function POST(request: Request) {
       summary: `${data.isActive ? "Mengaktifkan" : "Menonaktifkan"} akun ${target.name} (${target.email}).`,
     });
 
+    return NextResponse.json({ ok: true });
+  }
+
+  if (data.action === "resolveCorrection") {
+    await prisma.auditLog.update({
+      where: { id: data.auditLogId },
+      data: { isResolved: true },
+    });
     return NextResponse.json({ ok: true });
   }
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Save, Sparkles, CheckCircle2, AlertTriangle } from "lucide-react";
 
 export interface TutorGradeStudentRow {
@@ -78,6 +78,35 @@ export function TutorNilaiManager({
   });
 
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    setRows((prev) => {
+      const next = { ...prev };
+      for (const c of classes) {
+        for (const s of c.students) {
+          const key = `${c.id}:${s.studentId}`;
+          if (!next[key]) {
+            next[key] = {
+              assignmentScore: s.hasSavedGrade
+                ? s.savedAssignmentScore
+                : s.autoAssignmentAvg,
+              examScore: s.hasSavedGrade ? s.savedExamScore : s.autoExamAvg,
+              competencyNote:
+                s.savedCompetencyNote ||
+                `Menunjukkan penguasaan kompetensi ${c.subjectName} yang baik dan aktif dalam pembelajaran.`,
+            };
+          } else if (!s.hasSavedGrade) {
+            next[key] = {
+              ...next[key],
+              assignmentScore: s.autoAssignmentAvg,
+              examScore: s.autoExamAvg,
+            };
+          }
+        }
+      }
+      return next;
+    });
+  }, [classes]);
   const [notice, setNotice] = useState<{ type: "ok" | "err"; text: string } | null>(
     null,
   );

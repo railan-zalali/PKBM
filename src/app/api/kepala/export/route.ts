@@ -111,14 +111,22 @@ export async function GET(request: Request) {
     );
     y += 66;
 
-    pdf.rect(40, y, 515, 20, { fillRgb: [0.059, 0.463, 0.431] });
-    pdf.text("Warga Belajar", 48, y + 5, { font: "F2", size: 8.5, rgb: [1, 1, 1] });
-    pdf.text("Tagihan", 190, y + 5, { font: "F2", size: 8.5, rgb: [1, 1, 1] });
-    pdf.text("Nominal", 385, y + 5, { font: "F2", size: 8.5, rgb: [1, 1, 1] });
-    pdf.text("Status", 475, y + 5, { font: "F2", size: 8.5, rgb: [1, 1, 1] });
-    y += 22;
+    function renderInvoiceTableHeader(topY: number): number {
+      pdf.rect(40, topY, 515, 20, { fillRgb: [0.059, 0.463, 0.431] });
+      pdf.text("Warga Belajar", 48, topY + 5, { font: "F2", size: 8.5, rgb: [1, 1, 1] });
+      pdf.text("Tagihan", 190, topY + 5, { font: "F2", size: 8.5, rgb: [1, 1, 1] });
+      pdf.text("Nominal", 385, topY + 5, { font: "F2", size: 8.5, rgb: [1, 1, 1] });
+      pdf.text("Status", 475, topY + 5, { font: "F2", size: 8.5, rgb: [1, 1, 1] });
+      return topY + 22;
+    }
 
-    for (const inv of invoices.slice(0, 22)) {
+    y = renderInvoiceTableHeader(y);
+
+    for (const inv of invoices) {
+      if (y > 795) {
+        pdf.addPage();
+        y = renderInvoiceTableHeader(45);
+      }
       pdf.text(inv.student.user.name.slice(0, 24), 48, y + 3, { size: 8.5 });
       pdf.text(inv.title.slice(0, 34), 190, y + 3, { size: 8.5 });
       pdf.text(formatRupiah(inv.amount), 385, y + 3, { font: "F3", size: 8 });

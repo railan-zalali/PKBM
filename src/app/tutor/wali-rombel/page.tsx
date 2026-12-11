@@ -22,6 +22,7 @@ export default async function TutorWaliRombelPage() {
             include: {
               subject: true,
               subjectGrades: true,
+              sessions: { select: { id: true } },
             },
           },
           enrollments: {
@@ -46,45 +47,53 @@ export default async function TutorWaliRombelPage() {
 
   if (!tutor) redirect("/masuk");
 
-  const classrooms: WaliClassroomItem[] = tutor.waliClassrooms.map((c) => ({
-    id: c.id,
-    name: c.name,
-    academicPeriod: `Semester ${c.academicYear.semester} ${c.academicYear.name}`,
-    enrollments: c.enrollments.map((enr) => {
-      const st = enr.student;
-      const rc = enr.reportCard;
+  const classrooms: WaliClassroomItem[] = tutor.waliClassrooms.map((c) => {
+    const classSessionIds = new Set(
+      c.teachingAssignments.flatMap((ta) => ta.sessions.map((s) => s.id)),
+    );
+    return {
+      id: c.id,
+      name: c.name,
+      academicPeriod: `Semester ${c.academicYear.semester} ${c.academicYear.name}`,
+      enrollments: c.enrollments.map((enr) => {
+        const st = enr.student;
+        const rc = enr.reportCard;
+        const scopedAttendances = st.attendances.filter((a) =>
+          classSessionIds.has(a.sessionId),
+        );
 
-      return {
-        enrollmentId: enr.id,
-        studentName: st.user.name,
-        nisn: st.nisn,
-        fundingType: st.fundingType,
-        subjectGrades: c.teachingAssignments.map((ta) => {
-          const g = ta.subjectGrades.find((sg) => sg.studentId === st.id);
-          return {
-            subjectName: ta.subject.name,
-            category: ta.subject.category,
-            finalScore: g?.finalScore ?? null,
-            predicate: g?.predicate ?? null,
-          };
-        }),
-        autoAttendance: {
-          sakit: st.attendances.filter((a) => a.status === "SAKIT").length,
-          izin: st.attendances.filter((a) => a.status === "IZIN").length,
-          alpha: st.attendances.filter((a) => a.status === "ALPHA").length,
-        },
-        reportStatus: rc?.status ?? "DRAFT",
-        verifyCode: rc?.digitalDocument?.verifyCode ?? null,
-        waliNotes: rc?.waliNotes ?? "",
-        p5Notes: rc?.p5Notes ?? "",
-        sickDays: rc?.sickDays ?? 0,
-        permitDays: rc?.permitDays ?? 0,
-        alphaDays: rc?.alphaDays ?? 0,
-        promotionDecision:
-          rc?.promotionDecision ?? "Tuntas Semester Berjalan",
-      };
-    }),
-  }));
+        return {
+          enrollmentId: enr.id,
+          studentName: st.user.name,
+          nisn: st.nisn,
+          fundingType: st.fundingType,
+          subjectGrades: c.teachingAssignments.map((ta) => {
+            const g = ta.subjectGrades.find((sg) => sg.studentId === st.id);
+            return {
+              subjectName: ta.subject.name,
+              category: ta.subject.category,
+              finalScore: g?.finalScore ?? null,
+              predicate: g?.predicate ?? null,
+            };
+          }),
+          autoAttendance: {
+            sakit: scopedAttendances.filter((a) => a.status === "SAKIT").length,
+            izin: scopedAttendances.filter((a) => a.status === "IZIN").length,
+            alpha: scopedAttendances.filter((a) => a.status === "ALPHA").length,
+          },
+          reportStatus: rc?.status ?? "DRAFT",
+          verifyCode: rc?.digitalDocument?.verifyCode ?? null,
+          waliNotes: rc?.waliNotes ?? "",
+          p5Notes: rc?.p5Notes ?? "",
+          sickDays: rc?.sickDays ?? 0,
+          permitDays: rc?.permitDays ?? 0,
+          alphaDays: rc?.alphaDays ?? 0,
+          promotionDecision:
+            rc?.promotionDecision ?? "Tuntas Semester Berjalan",
+        };
+      }),
+    };
+  });
 
   return (
     <div className="space-y-5">

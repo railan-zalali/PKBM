@@ -83,8 +83,8 @@ export function PublicHeader({
             href="/ppdb"
             className={`rounded-lg px-3.5 py-2 text-sm font-semibold text-white shadow-sm transition ${
               pathname.startsWith("/ppdb")
-                ? "bg-amber-700 ring-2 ring-amber-600/30"
-                : "bg-amber-600 hover:bg-amber-700"
+                ? "bg-amber-800 ring-2 ring-amber-700/30"
+                : "bg-amber-700 hover:bg-amber-800"
             }`}
           >
             Daftar PPDB
@@ -136,7 +136,7 @@ export function PublicHeader({
             <Link
               href="/ppdb"
               onClick={() => setOpen(false)}
-              className="flex min-h-11 items-center justify-center rounded-lg bg-amber-600 px-3 text-sm font-semibold text-white"
+              className="flex min-h-11 items-center justify-center rounded-lg bg-amber-700 px-3 text-sm font-semibold text-white hover:bg-amber-800"
             >
               Daftar PPDB
             </Link>

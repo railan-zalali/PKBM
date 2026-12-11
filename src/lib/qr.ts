@@ -1,24 +1,28 @@
 /**
- * Pure TypeScript ISO/IEC 18004 QR Code Generator (Byte Mode, ECC Level L, Versions 1–5).
+ * Pure TypeScript ISO/IEC 18004 QR Code Generator (Byte Mode, ECC Level L, Versions 1–8).
  * Zero external dependencies; renders both inline SVG and vector squares in PDFs.
- * ponytail: Versions 1-L..5-L cover up to 106 UTF-8 bytes (single RS block); upgrade to
- * multi-block interleaving (V6+) only if encoding payloads > 106 bytes.
+ * Supports multi-block Reed-Solomon interleaving up to Version 8-L (192 UTF-8 bytes)
+ * and throws an explicit error instead of silently truncating long verification URLs.
  */
 
 interface QrVersionSpec {
   version: number;
   size: number;
-  dataCodewords: number;
-  ecCodewords: number;
+  totalDataCodewords: number;
+  ecCodewordsPerBlock: number;
+  numBlocks: number;
   alignment: number[];
 }
 
 const SPECS_L: QrVersionSpec[] = [
-  { version: 1, size: 21, dataCodewords: 19, ecCodewords: 7, alignment: [] },
-  { version: 2, size: 25, dataCodewords: 34, ecCodewords: 10, alignment: [6, 18] },
-  { version: 3, size: 29, dataCodewords: 55, ecCodewords: 15, alignment: [6, 22] },
-  { version: 4, size: 33, dataCodewords: 80, ecCodewords: 20, alignment: [6, 26] },
-  { version: 5, size: 37, dataCodewords: 108, ecCodewords: 26, alignment: [6, 30] },
+  { version: 1, size: 21, totalDataCodewords: 19, ecCodewordsPerBlock: 7, numBlocks: 1, alignment: [] },
+  { version: 2, size: 25, totalDataCodewords: 34, ecCodewordsPerBlock: 10, numBlocks: 1, alignment: [6, 18] },
+  { version: 3, size: 29, totalDataCodewords: 55, ecCodewordsPerBlock: 15, numBlocks: 1, alignment: [6, 22] },
+  { version: 4, size: 33, totalDataCodewords: 80, ecCodewordsPerBlock: 20, numBlocks: 1, alignment: [6, 26] },
+  { version: 5, size: 37, totalDataCodewords: 108, ecCodewordsPerBlock: 26, numBlocks: 1, alignment: [6, 30] },
+  { version: 6, size: 41, totalDataCodewords: 136, ecCodewordsPerBlock: 18, numBlocks: 2, alignment: [6, 34] },
+  { version: 7, size: 45, totalDataCodewords: 156, ecCodewordsPerBlock: 20, numBlocks: 2, alignment: [6, 22, 38] },
+  { version: 8, size: 49, totalDataCodewords: 194, ecCodewordsPerBlock: 24, numBlocks: 2, alignment: [6, 24, 42] },
 ];
 
 // GF(256) log/exp tables with primitive polynomial 0x11d
@@ -43,7 +47,6 @@ function gfMul(a: number, b: number): number {
 }
 
 function reedSolomonRemainder(data: number[], degree: number): number[] {
-  // Build generator polynomial (x - a^0)(x - a^1)...(x - a^(degree-1))
   let gen = [1];
   for (let i = 0; i < degree; i++) {
     const next = new Array(gen.length + 1).fill(0);
@@ -78,11 +81,24 @@ function computeFormatBits(eccBits: number, mask: number): number {
   return ((data << 10) | rem) ^ 0x5412;
 }
 
+function computeVersionBits(version: number): number {
+  let rem = version << 12;
+  for (let i = 17; i >= 12; i--) {
+    if ((rem >> i) & 1) {
+      rem ^= 0x1f25 << (i - 12);
+    }
+  }
+  return (version << 12) | rem;
+}
+
 export function generateQrMatrix(text: string): boolean[][] {
-  const payload = Array.from(Buffer.from(text.slice(0, 106), "utf8"));
-  const spec =
-    SPECS_L.find((s) => payload.length + 2 <= s.dataCodewords) ??
-    SPECS_L[SPECS_L.length - 1];
+  const payload = Array.from(Buffer.from(text, "utf8"));
+  const spec = SPECS_L.find((s) => payload.length + 2 <= s.totalDataCodewords);
+  if (!spec) {
+    throw new Error(
+      `Payload QR melebihi batas maksimum 192 byte (${payload.length} byte).`,
+    );
+  }
 
   // Encode Byte mode (0100) + 8-bit length + bytes + terminator + pad 0xEC/0x11
   const bits: number[] = [];
@@ -94,7 +110,7 @@ export function generateQrMatrix(text: string): boolean[][] {
   pushBits(payload.length, 8);
   for (const b of payload) pushBits(b, 8);
 
-  const maxDataBits = spec.dataCodewords * 8;
+  const maxDataBits = spec.totalDataCodewords * 8;
   const termLen = Math.min(4, maxDataBits - bits.length);
   pushBits(0, termLen);
   while (bits.length % 8 !== 0) bits.push(0);
@@ -107,13 +123,37 @@ export function generateQrMatrix(text: string): boolean[][] {
   }
 
   let padToggle = true;
-  while (dataBytes.length < spec.dataCodewords) {
+  while (dataBytes.length < spec.totalDataCodewords) {
     dataBytes.push(padToggle ? 0xec : 0x11);
     padToggle = !padToggle;
   }
 
-  const ecBytes = reedSolomonRemainder(dataBytes, spec.ecCodewords);
-  const allCodewords = [...dataBytes, ...ecBytes];
+  // Split into RS blocks & interleave codewords per ISO/IEC 18004 §8.5-8.6
+  const blockSize = Math.floor(spec.totalDataCodewords / spec.numBlocks);
+  const dataBlocks: number[][] = [];
+  const ecBlocks: number[][] = [];
+  let cursor = 0;
+  for (let b = 0; b < spec.numBlocks; b++) {
+    const extra = b >= spec.numBlocks - (spec.totalDataCodewords % spec.numBlocks) && spec.totalDataCodewords % spec.numBlocks !== 0 ? 1 : 0;
+    const len = blockSize + extra;
+    const block = dataBytes.slice(cursor, cursor + len);
+    cursor += len;
+    dataBlocks.push(block);
+    ecBlocks.push(reedSolomonRemainder(block, spec.ecCodewordsPerBlock));
+  }
+
+  const allCodewords: number[] = [];
+  const maxBlockLen = Math.max(...dataBlocks.map((b) => b.length));
+  for (let i = 0; i < maxBlockLen; i++) {
+    for (let b = 0; b < spec.numBlocks; b++) {
+      if (i < dataBlocks[b].length) allCodewords.push(dataBlocks[b][i]);
+    }
+  }
+  for (let i = 0; i < spec.ecCodewordsPerBlock; i++) {
+    for (let b = 0; b < spec.numBlocks; b++) {
+      allCodewords.push(ecBlocks[b][i]);
+    }
+  }
 
   const { size } = spec;
   const modules: boolean[][] = Array.from({ length: size }, () =>
@@ -169,6 +209,18 @@ export function generateQrMatrix(text: string): boolean[][] {
     }
   }
 
+  // Version Information blocks for Version >= 7
+  if (spec.version >= 7) {
+    const vBits = computeVersionBits(spec.version);
+    for (let i = 0; i < 18; i++) {
+      const dark = ((vBits >> i) & 1) === 1;
+      const a = Math.floor(i / 3);
+      const b = (i % 3) + size - 11;
+      setFunction(a, b, dark);
+      setFunction(b, a, dark);
+    }
+  }
+
   // Reserve format info & dark module
   for (let i = 0; i <= 8; i++) {
     if (!isFunction[8][i]) setFunction(8, i, false);
@@ -207,7 +259,6 @@ export function generateQrMatrix(text: string): boolean[][] {
   const fmt = computeFormatBits(0b01, 0);
   const bit = (pos: number) => ((fmt >> pos) & 1) === 1;
 
-  // Top-left copy (MSB bit 14 -> LSB bit 0)
   const tlCoords: Array<[number, number]> = [
     [8, 0], [8, 1], [8, 2], [8, 3], [8, 4], [8, 5], [8, 7], [8, 8],
     [7, 8], [5, 8], [4, 8], [3, 8], [2, 8], [1, 8], [0, 8],
@@ -217,7 +268,6 @@ export function generateQrMatrix(text: string): boolean[][] {
     modules[r][c] = bit(14 - i);
   }
 
-  // Split copy (bottom-left & top-right)
   for (let i = 0; i < 7; i++) {
     modules[size - 1 - i][8] = bit(14 - i);
   }

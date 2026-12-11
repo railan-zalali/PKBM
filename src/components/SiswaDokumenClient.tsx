@@ -10,6 +10,7 @@ import {
   ShieldCheck,
   Clock,
   GraduationCap,
+  XCircle,
 } from "lucide-react";
 
 export interface StudentDocItem {
@@ -20,9 +21,18 @@ export interface StudentDocItem {
   title: string;
   academicPeriod: string;
   status: string;
+  rejectionNote?: string | null;
   approvedAtLabel: string | null;
   qrDataUri: string;
 }
+
+const DOC_STATUS_LABELS: Record<string, string> = {
+  DRAFT_REQUEST: "Menunggu Diproses Admin",
+  PENDING_APPROVAL: "Menunggu TTD Kepala PKBM",
+  VALID: "SAH",
+  REJECTED: "Ditolak",
+  REVOKED: "Dicabut",
+};
 
 export function SiswaDokumenClient({
   studentCard,
@@ -157,9 +167,15 @@ export function SiswaDokumenClient({
                       <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800">
                         <ShieldCheck className="h-3 w-3" /> SAH
                       </span>
+                    ) : doc.status === "REJECTED" || doc.status === "REVOKED" ? (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-red-100 px-2.5 py-0.5 text-[11px] font-bold text-red-700">
+                        <XCircle className="h-3 w-3" />{" "}
+                        {DOC_STATUS_LABELS[doc.status] ?? doc.status}
+                      </span>
                     ) : (
                       <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-bold text-amber-800">
-                        <Clock className="h-3 w-3" /> {doc.status}
+                        <Clock className="h-3 w-3" />{" "}
+                        {DOC_STATUS_LABELS[doc.status] ?? doc.status}
                       </span>
                     )}
                   </div>
@@ -169,6 +185,11 @@ export function SiswaDokumenClient({
                   <p className="text-xs text-slate-500">
                     No. {doc.docNumber} • {doc.academicPeriod}
                   </p>
+                  {doc.status === "REJECTED" && doc.rejectionNote && (
+                    <p className="mt-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1 text-xs font-medium text-red-700">
+                      Alasan Penolakan: {doc.rejectionNote}
+                    </p>
+                  )}
                 </div>
               </div>
 

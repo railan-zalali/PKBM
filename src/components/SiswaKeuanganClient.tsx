@@ -36,12 +36,14 @@ export function SiswaKeuanganClient({
   nisn,
   fundingType,
   whatsappNumber,
+  bankAccountInfo,
   invoices,
 }: {
   studentName: string;
   nisn: string;
   fundingType: string;
   whatsappNumber: string;
+  bankAccountInfo: string;
   invoices: StudentInvoiceRow[];
 }) {
   const router = useRouter();
@@ -127,7 +129,7 @@ export function SiswaKeuanganClient({
                   Rekening Resmi Pembayaran SPP PKBM
                 </h2>
                 <p className="mt-1 font-mono text-sm font-bold text-navy-900">
-                  Bank BJB / BRI • 0124-8899-2026 a.n. Yayasan PKBM Tunas Mandiri
+                  {bankAccountInfo}
                 </p>
                 <p className="mt-0.5 text-xs text-slate-500">
                   Cantumkan NISN ({nisn}) pada berita transfer, lalu unggah foto

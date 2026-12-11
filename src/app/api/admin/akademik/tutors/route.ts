@@ -101,7 +101,12 @@ export async function PATCH(request: Request) {
         name: parsed.data.name,
         phone: parsed.data.phone || null,
         ...(parsed.data.isActive !== undefined
-          ? { isActive: parsed.data.isActive }
+          ? {
+              isActive: parsed.data.isActive,
+              ...(!parsed.data.isActive
+                ? { sessionVersion: { increment: 1 } }
+                : {}),
+            }
           : {}),
       },
     });

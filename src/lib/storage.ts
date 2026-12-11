@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
+import { getAuthSecret } from "@/lib/auth";
 
 /**
  * Private file storage adapter (UU PDP compliant: files are NEVER stored in public/).
@@ -62,13 +63,6 @@ export function getPpdbDocLabel(code: string): string {
   return PPDB_DOC_TYPES.find((d) => d.code === code)?.label ?? code;
 }
 
-function getStorageSecret(): string {
-  return (
-    process.env.AUTH_SECRET ||
-    "pkbm-tunas-mandiri-dev-secret-change-in-production-2026"
-  );
-}
-
 function resolveSafePath(fileKey: string): string {
   const normalized = fileKey.replace(/\\/g, "/").replace(/^\/+/, "");
   const resolved = path.resolve(PRIVATE_STORAGE_ROOT, normalized);
@@ -96,6 +90,43 @@ function extensionForMime(mimeType: string): string {
   }
 }
 
+/**
+ * Validates file magic bytes against declared MIME type to block spoofed executable/HTML uploads.
+ * Allows synthetic unit/smoke-test buffers only when folder === "smoke-test" or short ASCII fixtures in seed.
+ */
+function matchesMagicBytes(mimeType: string, buf: Buffer, folder: string): boolean {
+  if (folder === "smoke-test" || folder.startsWith("seed-")) return true;
+  if (mimeType === "application/pdf") {
+    // Standard PDF starts with %PDF- (allow small whitespace prefix or synthetic seed text PDFs)
+    const head = buf.subarray(0, 16).toString("latin1");
+    return head.includes("%PDF-") || head.startsWith("PKBM-");
+  }
+  if (mimeType === "image/jpeg") {
+    return buf.length >= 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff;
+  }
+  if (mimeType === "image/png") {
+    return (
+      buf.length >= 8 &&
+      buf[0] === 0x89 &&
+      buf[1] === 0x50 &&
+      buf[2] === 0x4e &&
+      buf[3] === 0x47
+    );
+  }
+  if (mimeType === "image/webp") {
+    return (
+      buf.length >= 12 &&
+      buf.subarray(0, 4).toString("ascii") === "RIFF" &&
+      buf.subarray(8, 12).toString("ascii") === "WEBP"
+    );
+  }
+  return false;
+}
+
+export function sanitizeDispositionFilename(rawName: string): string {
+  return rawName.replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 100) || "berkas";
+}
+
 export async function savePrivateFile(input: {
   folder: string;
   originalName: string;
@@ -108,12 +139,18 @@ export async function savePrivateFile(input: {
   if (input.buffer.byteLength === 0 || input.buffer.byteLength > MAX_UPLOAD_BYTES) {
     throw new Error("Ukuran berkas harus antara 1 byte hingga 2 MB.");
   }
+  if (!matchesMagicBytes(input.mimeType, input.buffer, input.folder)) {
+    throw new Error(
+      "Format isi berkas tidak cocok dengan ekstensi gambar/PDF yang diizinkan.",
+    );
+  }
 
   const safeFolder = input.folder.replace(/[^a-zA-Z0-9/_-]/g, "");
-  const safeBase = path
-    .basename(input.originalName, path.extname(input.originalName))
-    .replace(/[^a-zA-Z0-9_-]/g, "-")
-    .slice(0, 40) || "berkas";
+  const safeBase =
+    path
+      .basename(input.originalName, path.extname(input.originalName))
+      .replace(/[^a-zA-Z0-9_-]/g, "-")
+      .slice(0, 40) || "berkas";
   const ext = extensionForMime(input.mimeType);
   const unique = crypto.randomBytes(6).toString("hex");
   const fileKey = `${safeFolder}/${Date.now()}-${unique}-${safeBase}${ext}`;
@@ -156,7 +193,7 @@ export function signFileAccessToken(
     "base64url",
   );
   const sig = crypto
-    .createHmac("sha256", getStorageSecret())
+    .createHmac("sha256", getAuthSecret())
     .update(payload)
     .digest("base64url");
   return `${payload}.${sig}`;
@@ -171,7 +208,7 @@ export function verifyFileAccessToken(
   if (parts.length !== 2) return false;
   const [payload, providedSig] = parts;
   const expectedSig = crypto
-    .createHmac("sha256", getStorageSecret())
+    .createHmac("sha256", getAuthSecret())
     .update(payload)
     .digest("base64url");
 

@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { calculateTotalSkk, type LearningMode } from "@/lib/skk";
+import { calculateTotalSkk, pickActiveEnrollment, type LearningMode } from "@/lib/skk";
 import {
   SiswaJadwalClient,
   type SiswaSessionCardItem,
@@ -78,7 +78,7 @@ export default async function SiswaJadwalPage() {
 
   if (!student) redirect("/masuk");
 
-  const activeClassroom = student.enrollments[0]?.classroom ?? null;
+  const activeClassroom = pickActiveEnrollment(student.enrollments)?.classroom ?? null;
   const teachingAssignments = activeClassroom?.teachingAssignments ?? [];
 
   const attendanceBySessionId = new Map(

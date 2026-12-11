@@ -19,6 +19,12 @@ const institutionSchema = z.object({
     .regex(/^62\d{8,14}$/, "Nomor WhatsApp harus diawali 62 (contoh: 6281234567890)"),
   email: z.string().email("Format email tidak valid"),
   serviceHours: z.string().min(4, "Jam layanan wajib diisi"),
+  bankAccountInfo: z
+    .string()
+    .trim()
+    .min(6, "Informasi rekening pembayaran SPP wajib diisi")
+    .optional()
+    .default("Bank BJB / BRI • 0124-8899-2026 a.n. Yayasan PKBM Tunas Mandiri"),
   vision: z.string().min(10, "Visi minimal 10 karakter"),
   mission: z.string().min(10, "Misi minimal 10 karakter"),
 });

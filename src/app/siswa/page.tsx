@@ -16,6 +16,7 @@ import {
   calculateTotalSkk,
   formatDateId,
   formatRupiah,
+  pickActiveEnrollment,
   type LearningMode,
 } from "@/lib/skk";
 
@@ -62,7 +63,7 @@ export default async function SiswaDashboardPage() {
 
   if (!student) redirect("/masuk");
 
-  const classroom = student.enrollments[0]?.classroom;
+  const classroom = pickActiveEnrollment(student.enrollments)?.classroom;
   const teachingList = classroom?.teachingAssignments ?? [];
   const completedModuleIds = new Set(student.progress.map((p) => p.moduleId));
   const submissionByAssignment = new Map(
@@ -72,6 +73,9 @@ export default async function SiswaDashboardPage() {
   const allModules = teachingList.flatMap((a) => a.modules);
   const completedModules = allModules.filter((m) => completedModuleIds.has(m.id));
   const totalTargetSkk = teachingList.reduce((s, a) => s + a.subject.targetSkk, 0);
+  const activeSessionIds = new Set(
+    teachingList.flatMap((a) => a.sessions.map((s) => s.id)),
+  );
 
   const skkActivities: Array<{ mode: LearningMode; jp: number }> = [
     ...completedModules.map((m) => ({
@@ -79,7 +83,9 @@ export default async function SiswaDashboardPage() {
       jp: m.estimatedJp,
     })),
     ...student.attendances
-      .filter((att) => att.status === "HADIR")
+      .filter(
+        (att) => att.status === "HADIR" && activeSessionIds.has(att.sessionId),
+      )
       .map((att) => ({
         mode: att.session.mode as LearningMode,
         jp: att.session.durationJp,
@@ -130,7 +136,7 @@ export default async function SiswaDashboardPage() {
           </Link>
           <Link
             href="/siswa/projek"
-            className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-amber-600 px-4 text-xs font-semibold text-white hover:bg-amber-700"
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-amber-700 px-4 text-xs font-semibold text-white hover:bg-amber-800"
           >
             Tugas & Projek P5 ({pendingTasks.length})
           </Link>
@@ -258,7 +264,7 @@ export default async function SiswaDashboardPage() {
                   ) : (
                     <Link
                       href={`/siswa/kelas/${task.teachingAssignmentId}#tugas`}
-                      className="inline-flex min-h-9 items-center rounded-xl bg-amber-600 px-3 text-xs font-semibold text-white hover:bg-amber-700"
+                      className="inline-flex min-h-9 items-center rounded-xl bg-amber-700 px-3 text-xs font-semibold text-white hover:bg-amber-800"
                     >
                       Kumpul Tugas
                     </Link>

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { QrCode, ShieldCheck, AlertTriangle, Clock } from "lucide-react";
+import { getRequestOrigin } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { formatDateId } from "@/lib/skk";
 import { generateQrDataUri } from "@/lib/qr";
@@ -14,7 +15,8 @@ export default async function VerifikasiPage({
   const params = await searchParams;
   const kode = params.kode?.trim().toUpperCase() ?? "";
 
-  const [institution, doc] = await Promise.all([
+  const [origin, institution, doc] = await Promise.all([
+    getRequestOrigin(),
     prisma.institutionSetting.findUnique({ where: { id: "default" } }),
     kode
       ? prisma.digitalDocument.findFirst({
@@ -25,7 +27,9 @@ export default async function VerifikasiPage({
       : Promise.resolve(null),
   ]);
 
-  const qrUri = doc ? generateQrDataUri(`/verifikasi/${doc.verifyCode}`) : null;
+  const qrUri = doc
+    ? generateQrDataUri(`${origin}/verifikasi/${doc.verifyCode}`)
+    : null;
 
   return (
     <div className="mx-auto max-w-3xl space-y-6 px-4 py-10">

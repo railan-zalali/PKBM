@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { Users, BookOpen, ClipboardCheck, ShieldCheck } from "lucide-react";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { normalizeAssignmentScoreTo100 } from "@/lib/skk";
 
 export const dynamic = "force-dynamic";
 
@@ -29,6 +30,7 @@ export default async function TutorKelasPage() {
           assignments: {
             select: {
               id: true,
+              maxScore: true,
               submissions: { select: { studentId: true, score: true } },
             },
           },
@@ -142,17 +144,29 @@ export default async function TutorKelasPage() {
                           ? Math.round((doneMods / ta.modules.length) * 100)
                           : 0;
 
-                      const studentSubs = ta.assignments
-                        .flatMap((a) => a.submissions)
-                        .filter((s) => s.studentId === st.id);
+                      const studentSubs = ta.assignments.flatMap((a) =>
+                        a.submissions
+                          .filter((s) => s.studentId === st.id)
+                          .map((s) => ({
+                            score: s.score,
+                            maxScore: a.maxScore,
+                          })),
+                      );
                       const gradedSubs = studentSubs.filter(
                         (s) => s.score !== null,
                       );
                       const avgScore =
                         gradedSubs.length > 0
                           ? Math.round(
-                              gradedSubs.reduce((acc, s) => acc + (s.score ?? 0), 0) /
-                                gradedSubs.length,
+                              gradedSubs.reduce(
+                                (acc, s) =>
+                                  acc +
+                                  normalizeAssignmentScoreTo100(
+                                    s.score,
+                                    s.maxScore,
+                                  ),
+                                0,
+                              ) / gradedSubs.length,
                             )
                           : null;
 

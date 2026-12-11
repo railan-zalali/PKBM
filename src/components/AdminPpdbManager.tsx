@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   CheckCircle2,
   AlertTriangle,
@@ -164,7 +164,20 @@ export function AdminPpdbManager({
   }, [applications, statusFilter, query]);
 
   const selected =
-    applications.find((a) => a.id === selectedId) ?? filtered[0] ?? null;
+    filtered.find((a) => a.id === selectedId) ?? filtered[0] ?? null;
+
+  useEffect(() => {
+    if (!selected) return;
+    setReviewStatus(selected.status);
+    setReviewNotes(selected.reviewNotes ?? "");
+    setConvertFunding(selected.fundingRequest);
+    setConvertEmail(selected.email ?? "");
+    const matchingRoom =
+      classrooms.find((c) => c.programCode === selected.programCode) ??
+      classrooms[0];
+    setConvertClassroomId(matchingRoom?.id ?? "");
+    setPreviewDoc(selected.documents[0] ?? null);
+  }, [selected?.id, classrooms]);
 
   function selectApplicant(app: AdminPpdbItem) {
     setSelectedId(app.id);
@@ -540,7 +553,11 @@ export function AdminPpdbManager({
                     {app.fullName}
                   </p>
                   <p className="mt-0.5 text-xs text-slate-600">
-                    {app.programCode === "PAKET_B" ? "Paket B (SMP)" : "Paket C (SMA)"}{" "}
+                    {app.programCode === "PAKET_B"
+                      ? "Paket B (SMP)"
+                      : app.programCode === "PAKET_C"
+                        ? "Paket C (SMA)"
+                        : app.programCode.replace(/_/g, " ")}{" "}
                     • {app.entryType} •{" "}
                     {app.fundingRequest === "BOP_GRATIS" ? "Ajukan BOP" : "Mandiri"}
                   </p>
@@ -701,7 +718,7 @@ export function AdminPpdbManager({
                               type="button"
                               disabled={busy}
                               onClick={() => reviewDocument(doc, "NEEDS_REVISION")}
-                              className="inline-flex items-center gap-1 rounded-lg bg-amber-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-amber-700 disabled:opacity-50"
+                              className="inline-flex items-center gap-1 rounded-lg bg-amber-700 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-amber-800 disabled:opacity-50"
                             >
                               <AlertTriangle className="h-3.5 w-3.5" /> Revisi
                             </button>

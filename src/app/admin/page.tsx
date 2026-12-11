@@ -82,7 +82,7 @@ export default async function AdminDashboardPage() {
         <div className="flex flex-wrap gap-2">
           <Link
             href="/admin/ppdb"
-            className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-amber-600 px-4 text-xs font-semibold text-white hover:bg-amber-700"
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-amber-700 px-4 text-xs font-semibold text-white hover:bg-amber-800"
           >
             Verifikasi PPDB <ArrowRight className="h-3.5 w-3.5" />
           </Link>

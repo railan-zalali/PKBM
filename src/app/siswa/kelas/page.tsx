@@ -9,7 +9,7 @@ import {
 } from "lucide-react";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { jpToSkk } from "@/lib/skk";
+import { jpToSkk, pickActiveEnrollment } from "@/lib/skk";
 
 export const dynamic = "force-dynamic";
 
@@ -49,7 +49,7 @@ export default async function SiswaKelasListPage() {
 
   if (!student) redirect("/masuk");
 
-  const classroom = student.enrollments[0]?.classroom;
+  const classroom = pickActiveEnrollment(student.enrollments)?.classroom;
   const completedModIds = new Set(student.progress.map((p) => p.moduleId));
   const submittedTaskIds = new Set(student.submissions.map((s) => s.assignmentId));
   const teachingAssignments = classroom?.teachingAssignments ?? [];

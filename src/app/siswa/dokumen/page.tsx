@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
-import { getSession } from "@/lib/auth";
+import { getRequestOrigin, getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { formatDateId } from "@/lib/skk";
+import { formatDateId, pickActiveEnrollment } from "@/lib/skk";
 import { generateQrDataUri } from "@/lib/qr";
 import {
   SiswaDokumenClient,
@@ -23,7 +23,9 @@ export default async function SiswaDokumenPage() {
         digitalDocuments: { orderBy: { createdAt: "desc" } },
         enrollments: {
           where: { status: "AKTIF" },
-          include: { classroom: { include: { program: true } } },
+          include: {
+            classroom: { include: { program: true, academicYear: true } },
+          },
         },
       },
     }),
@@ -31,7 +33,8 @@ export default async function SiswaDokumenPage() {
 
   if (!student) redirect("/masuk");
 
-  const activeRoom = student.enrollments[0]?.classroom;
+  const origin = await getRequestOrigin();
+  const activeRoom = pickActiveEnrollment(student.enrollments)?.classroom;
   const docs: StudentDocItem[] = student.digitalDocuments.map((d) => ({
     id: d.id,
     docType: d.docType,
@@ -40,8 +43,9 @@ export default async function SiswaDokumenPage() {
     title: d.title,
     academicPeriod: d.academicPeriod,
     status: d.status,
+    rejectionNote: d.rejectionNote,
     approvedAtLabel: d.approvedAt ? formatDateId(d.approvedAt) : null,
-    qrDataUri: generateQrDataUri(`/verifikasi/${d.verifyCode}`),
+    qrDataUri: generateQrDataUri(`${origin}/verifikasi/${d.verifyCode}`),
   }));
 
   return (

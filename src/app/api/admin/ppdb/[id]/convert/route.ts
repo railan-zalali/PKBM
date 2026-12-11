@@ -60,6 +60,17 @@ export async function POST(
     );
   }
 
+  const dupNik = await prisma.studentProfile.findUnique({
+    where: { nik: app.nik },
+    select: { id: true },
+  });
+  if (dupNik) {
+    return NextResponse.json(
+      { error: `NIK ${app.nik} sudah terdaftar pada warga belajar aktif lain.` },
+      { status: 409 },
+    );
+  }
+
   // Resolve unique login email
   const baseEmail = (
     parsed.data.email ||

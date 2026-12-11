@@ -101,29 +101,32 @@ export function LoginForm({ nextPath }: { nextPath?: string }) {
         </button>
       </form>
 
-      <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
-        <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-600">
-          <ShieldCheck className="h-4 w-4 text-teal-700" />
-          Akun Demo Uji Coba (Password: pkbm123)
-        </p>
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-          {DEMO_ACCOUNTS.map((acc) => (
-            <button
-              key={acc.email}
-              type="button"
-              onClick={() => {
-                setEmail(acc.email);
-                setPassword("pkbm123");
-                setError("");
-              }}
-              className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-left text-xs transition hover:border-navy-900 hover:bg-navy-50"
-            >
-              <p className="font-semibold text-slate-900">{acc.role}</p>
-              <p className="font-mono text-[11px] text-slate-500">{acc.email}</p>
-            </button>
-          ))}
+      {(process.env.NODE_ENV !== "production" ||
+        process.env.NEXT_PUBLIC_SHOW_DEMO_ACCOUNTS === "true") && (
+        <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+          <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-600">
+            <ShieldCheck className="h-4 w-4 text-teal-700" />
+            Akun Demo Uji Coba (Password: pkbm123)
+          </p>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            {DEMO_ACCOUNTS.map((acc) => (
+              <button
+                key={acc.email}
+                type="button"
+                onClick={() => {
+                  setEmail(acc.email);
+                  setPassword("pkbm123");
+                  setError("");
+                }}
+                className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-left text-xs transition hover:border-navy-900 hover:bg-navy-50"
+              >
+                <p className="font-semibold text-slate-900">{acc.role}</p>
+                <p className="font-mono text-[11px] text-slate-500">{acc.email}</p>
+              </button>
+            ))}
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }

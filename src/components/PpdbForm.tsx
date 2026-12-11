@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   CheckCircle2,
   Send,
@@ -13,6 +13,7 @@ import {
   Sparkles,
   Trash2,
   ShieldCheck,
+  AlertTriangle,
 } from "lucide-react";
 import { compressDocumentFile, formatBytes } from "@/lib/image-compress";
 
@@ -76,18 +77,61 @@ interface SelectedUpload {
   wasCompressed: boolean;
 }
 
+export interface PpdbProgramChoice {
+  code: string;
+  title: string;
+  sub: string;
+  desc: string;
+}
+
+const DEFAULT_PROGRAM_CHOICES: PpdbProgramChoice[] = [
+  {
+    code: "PAKET_B",
+    title: "Program Paket B",
+    sub: "Setara SMP / MTs • Fase D (Kelas 7–9)",
+    desc: "Untuk lulusan SD/MI/Paket A atau pindahan SMP.",
+  },
+  {
+    code: "PAKET_C",
+    title: "Program Paket C",
+    sub: "Setara SMA / MA • Fase E & F (Kelas 10–12)",
+    desc: "Untuk lulusan SMP/MTs/Paket B & kelas pekerja.",
+  },
+];
+
+const PPDB_DRAFT_KEY = "pkbm_ppdb_form_draft_v1";
+
+function computeAgeYears(birthDateIso: string): number | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(birthDateIso)) return null;
+  const birth = new Date(`${birthDateIso}T00:00:00`);
+  if (Number.isNaN(birth.getTime())) return null;
+  const now = new Date();
+  let age = now.getFullYear() - birth.getFullYear();
+  const mDiff = now.getMonth() - birth.getMonth();
+  if (mDiff < 0 || (mDiff === 0 && now.getDate() < birth.getDate())) {
+    age--;
+  }
+  return age;
+}
+
 export function PpdbForm({
   whatsappNumber,
   waveOpen = true,
   waveName,
+  programs,
 }: {
   whatsappNumber: string;
   waveOpen?: boolean;
   waveName?: string;
+  programs?: PpdbProgramChoice[];
 }) {
+  const programChoices =
+    programs && programs.length > 0 ? programs : DEFAULT_PROGRAM_CHOICES;
   const [step, setStep] = useState(1);
   const [form, setForm] = useState({
-    programCode: "PAKET_C",
+    programCode: programChoices.some((p) => p.code === "PAKET_C")
+      ? "PAKET_C"
+      : (programChoices[0]?.code ?? "PAKET_C"),
     entryType: "BARU",
     fundingRequest: "MANDIRI_BERBAYAR",
     fullName: "",
@@ -104,6 +148,28 @@ export function PpdbForm({
     occupation: "",
     address: "",
   });
+
+  // Restore text draft from sessionStorage so accidental mobile refreshes don't wipe Steps 1–3
+  useEffect(() => {
+    try {
+      const saved = sessionStorage.getItem(PPDB_DRAFT_KEY);
+      if (!saved) return;
+      const parsed = JSON.parse(saved) as Partial<typeof form>;
+      if (parsed && typeof parsed === "object") {
+        setForm((prev) => ({ ...prev, ...parsed }));
+      }
+    } catch {
+      // Ignore restricted sessionStorage
+    }
+  }, []);
+
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(PPDB_DRAFT_KEY, JSON.stringify(form));
+    } catch {
+      // Ignore quota limits
+    }
+  }, [form]);
 
   const [uploads, setUploads] = useState<Record<string, SelectedUpload>>({});
   const [compressingCode, setCompressingCode] = useState<string | null>(null);
@@ -206,11 +272,18 @@ export function PpdbForm({
         return;
       }
 
+      try {
+        sessionStorage.removeItem(PPDB_DRAFT_KEY);
+      } catch {}
+
       setResult({
         regCode: data.application.regCode,
         fullName: data.application.fullName,
         birthDate: data.application.birthDate,
-        uploadedCount: data.application.documents?.length ?? 0,
+        uploadedCount:
+          data.application.uploadedCount ??
+          data.application.documents?.length ??
+          0,
       });
     } catch {
       setError("Gagal terhubung ke server. Periksa koneksi internet Anda.");
@@ -345,20 +418,7 @@ export function PpdbForm({
           </legend>
 
           <div className="grid gap-3 sm:grid-cols-2">
-            {[
-              {
-                code: "PAKET_B",
-                title: "Program Paket B",
-                sub: "Setara SMP / MTs • Fase D (Kelas 7–9)",
-                desc: "Untuk lulusan SD/MI/Paket A atau pindahan SMP.",
-              },
-              {
-                code: "PAKET_C",
-                title: "Program Paket C",
-                sub: "Setara SMA / MA • Fase E & F (Kelas 10–12)",
-                desc: "Untuk lulusan SMP/MTs/Paket B & kelas pekerja.",
-              },
-            ].map((opt) => (
+            {programChoices.map((opt) => (
               <button
                 key={opt.code}
                 type="button"
@@ -373,7 +433,7 @@ export function PpdbForm({
                   {opt.title}
                 </p>
                 <p className="text-xs font-semibold text-teal-700">{opt.sub}</p>
-                <p className="mt-1 text-xs text-slate-600">{opt.desc}</p>
+                <p className="mt-1 line-clamp-2 text-xs text-slate-600">{opt.desc}</p>
               </button>
             ))}
           </div>
@@ -519,6 +579,29 @@ export function PpdbForm({
               />
             </div>
           </div>
+
+          {form.fundingRequest === "BOP_GRATIS" &&
+            (() => {
+              const age = computeAgeYears(form.birthDate);
+              if (age !== null && age >= 21) {
+                return (
+                  <div className="flex items-start gap-2.5 rounded-xl border border-amber-300 bg-amber-50 p-3.5 text-xs text-amber-950">
+                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
+                    <div>
+                      <p className="font-bold">
+                        Perhatian Regulasi Usia Subsidi BOP ({age} Tahun)
+                      </p>
+                      <p className="mt-0.5">
+                        Sesuai juknis Kemendikdasmen, Subsidi BOP Gratis diprioritaskan
+                        bagi warga belajar usia &lt; 21 tahun. Operator PKBM akan
+                        memverifikasi kelayakan atau mengalihkan ke Jalur Mandiri.
+                      </p>
+                    </div>
+                  </div>
+                );
+              }
+              return null;
+            })()}
 
           <div>
             <label className="mb-1 block text-xs font-semibold text-slate-700">
@@ -750,7 +833,7 @@ export function PpdbForm({
           <button
             type="submit"
             disabled={submitting || compressingCode !== null}
-            className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-amber-600 px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-amber-700 disabled:opacity-60"
+            className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-amber-700 px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-amber-800 disabled:opacity-60"
           >
             <Send className="h-4 w-4" />
             <span>

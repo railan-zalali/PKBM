@@ -6,8 +6,21 @@ import {
   isValidPpdbDocType,
   savePrivateFile,
 } from "@/lib/storage";
+import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 
 export async function POST(request: Request) {
+  const rl = checkRateLimit({
+    key: `ppdb-revise:${getClientIp(request)}`,
+    limit: 12,
+    windowMs: 60_000,
+  });
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: "Terlalu banyak percobaan unggah revisi. Tunggu sebentar." },
+      { status: 429, headers: { "Retry-After": String(rl.retryAfterSec) } },
+    );
+  }
+
   let newFileKey: string | null = null;
   try {
     const formData = await request.formData();
@@ -143,7 +156,13 @@ export async function POST(request: Request) {
 
     return NextResponse.json({
       ok: true,
-      document: upserted,
+      document: {
+        id: upserted.id,
+        docType: upserted.docType,
+        fileName: upserted.fileName,
+        sizeBytes: upserted.sizeBytes,
+        status: upserted.status,
+      },
       reopenedForReview:
         application.status === "PERLU_PERBAIKAN" && !stillNeedsRevision,
     });

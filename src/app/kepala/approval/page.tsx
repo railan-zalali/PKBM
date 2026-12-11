@@ -1,3 +1,4 @@
+import { getRequestOrigin } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { generateQrDataUri } from "@/lib/qr";
 import { KepalaApprovalList } from "@/components/KepalaApprovalList";
@@ -5,10 +6,13 @@ import { KepalaApprovalList } from "@/components/KepalaApprovalList";
 export const dynamic = "force-dynamic";
 
 export default async function KepalaApprovalPage() {
-  const documents = await prisma.digitalDocument.findMany({
-    where: { status: { not: "DRAFT_REQUEST" } },
-    orderBy: { createdAt: "desc" },
-  });
+  const [origin, documents] = await Promise.all([
+    getRequestOrigin(),
+    prisma.digitalDocument.findMany({
+      where: { status: { notIn: ["DRAFT_REQUEST", "REJECTED"] } },
+      orderBy: { createdAt: "desc" },
+    }),
+  ]);
 
   return (
     <div className="space-y-5">
@@ -28,7 +32,7 @@ export default async function KepalaApprovalPage() {
       <KepalaApprovalList
         documents={documents.map((d) => ({
           ...d,
-          qrDataUri: generateQrDataUri(`/verifikasi/${d.verifyCode}`),
+          qrDataUri: generateQrDataUri(`${origin}/verifikasi/${d.verifyCode}`),
         }))}
       />
     </div>

@@ -10,7 +10,7 @@ export default async function AdminPengaturanPage() {
   const session = await getSession();
   if (!session || session.role !== "ADMIN") redirect("/masuk");
 
-  const [users, logs] = await Promise.all([
+  const [users, logs, correctionRequests] = await Promise.all([
     prisma.user.findMany({
       orderBy: [{ role: "asc" }, { name: "asc" }],
       select: {
@@ -25,6 +25,10 @@ export default async function AdminPengaturanPage() {
     prisma.auditLog.findMany({
       orderBy: { createdAt: "desc" },
       take: 60,
+    }),
+    prisma.auditLog.findMany({
+      where: { action: "PROFILE_CORRECTION_REQ", isResolved: false },
+      orderBy: { createdAt: "desc" },
     }),
   ]);
 
@@ -45,6 +49,16 @@ export default async function AdminPengaturanPage() {
 
       <AdminPengaturanManager
         users={users}
+        correctionRequests={correctionRequests.map((c) => ({
+          id: c.id,
+          actorName: c.actorName,
+          actorRole: c.actorRole,
+          action: c.action,
+          targetType: c.targetType,
+          summary: c.summary,
+          isResolved: c.isResolved,
+          createdAtLabel: formatDateId(c.createdAt),
+        }))}
         logs={logs.map((l) => ({
           id: l.id,
           actorName: l.actorName,
@@ -52,6 +66,7 @@ export default async function AdminPengaturanPage() {
           action: l.action,
           targetType: l.targetType,
           summary: l.summary,
+          isResolved: l.isResolved,
           createdAtLabel: formatDateId(l.createdAt),
         }))}
         currentAdminId={session.userId}

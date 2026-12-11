@@ -258,7 +258,7 @@ export function SiswaJadwalClient({
             <button
               type="submit"
               disabled={busy || !codeInput.trim()}
-              className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-amber-600 px-5 text-xs font-bold text-white transition hover:bg-amber-500 disabled:opacity-50 sm:text-sm"
+              className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-amber-700 px-5 text-xs font-bold text-white transition hover:bg-amber-800 disabled:opacity-50 sm:text-sm"
             >
               <CheckCircle2 className="h-4 w-4" />
               {busy ? "Memproses..." : "Check-in Kehadiran"}

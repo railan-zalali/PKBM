@@ -28,20 +28,25 @@ export interface AuditLogRow {
   action: string;
   targetType: string;
   summary: string;
+  isResolved?: boolean;
   createdAtLabel: string;
 }
 
 export function AdminPengaturanManager({
   users,
+  correctionRequests = [],
   logs,
   currentAdminId,
 }: {
   users: ManagedUserRow[];
+  correctionRequests?: AuditLogRow[];
   logs: AuditLogRow[];
   currentAdminId: string;
 }) {
   const router = useRouter();
-  const [tab, setTab] = useState<"users" | "audit">("users");
+  const [tab, setTab] = useState<"users" | "tickets" | "audit">(
+    correctionRequests.length > 0 ? "tickets" : "users",
+  );
   const [roleFilter, setRoleFilter] = useState("ALL");
   const [pwMap, setPwMap] = useState<Record<string, string>>({});
   const [staffForm, setStaffForm] = useState({
@@ -95,6 +100,18 @@ export function AdminPengaturanManager({
         >
           <Users className="h-4 w-4" />
           Manajemen Akun & Reset Sandi ({users.length})
+        </button>
+        <button
+          type="button"
+          onClick={() => setTab("tickets")}
+          className={`inline-flex min-h-10 items-center gap-2 rounded-xl px-4 text-xs font-semibold sm:text-sm ${
+            tab === "tickets"
+              ? "bg-navy-900 text-white"
+              : "text-slate-600 hover:bg-slate-100"
+          }`}
+        >
+          <AlertTriangle className="h-4 w-4" />
+          Tiket Koreksi Biodata ({correctionRequests.length})
         </button>
         <button
           type="button"
@@ -311,6 +328,57 @@ export function AdminPengaturanManager({
               </div>
             ))}
           </div>
+        </div>
+      )}
+
+      {tab === "tickets" && (
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+          <h2 className="font-display text-base font-bold text-slate-900">
+            Antrean Pengajuan Koreksi Biodata Dapodik Warga Belajar
+          </h2>
+          <p className="mt-1 text-xs text-slate-500">
+            Tindak lanjuti koreksi NIK/NISN/Nama pada menu Master Akademik, lalu tandai selesai di sini.
+          </p>
+          {correctionRequests.length === 0 ? (
+            <p className="mt-4 rounded-xl border border-slate-100 bg-slate-50 p-4 text-xs text-slate-500">
+              Tidak ada tiket koreksi biodata yang menunggu tindak lanjut.
+            </p>
+          ) : (
+            <div className="mt-4 divide-y divide-slate-100 text-xs">
+              {correctionRequests.map((req) => (
+                <div
+                  key={req.id}
+                  className="flex flex-wrap items-center justify-between gap-3 py-3.5"
+                >
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-bold text-amber-800">
+                        Menunggu Koreksi Operator
+                      </span>
+                      <span className="font-semibold text-slate-900">
+                        {req.actorName} ({req.actorRole})
+                      </span>
+                      <span className="text-slate-400">• {req.createdAtLabel}</span>
+                    </div>
+                    <p className="text-slate-700">{req.summary}</p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() =>
+                      postAction(
+                        { action: "resolveCorrection", auditLogId: req.id },
+                        `Tiket koreksi biodata ${req.actorName} ditandai selesai.`,
+                      )
+                    }
+                    className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-teal-700 px-3.5 text-xs font-semibold text-white hover:bg-teal-800 disabled:opacity-50"
+                  >
+                    <CheckCircle2 className="h-3.5 w-3.5" /> Tandai Selesai
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
 

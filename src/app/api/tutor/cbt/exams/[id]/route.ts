@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getSession } from "@/lib/auth";
+import { evaluateExamAttempt } from "@/lib/cbt";
 import { prisma } from "@/lib/prisma";
 
 const patchExamSchema = z.object({
@@ -207,6 +208,41 @@ export async function PATCH(
 
       return updatedExam;
     });
+
+    if (uniqueQuestionIds !== null) {
+      const refreshedExam = await prisma.exam.findUnique({
+        where: { id: existing.id },
+        include: {
+          questions: { include: { question: true } },
+          attempts: {
+            where: { status: { in: ["SUBMITTED", "GRADED"] } },
+            include: { answers: true },
+          },
+        },
+      });
+      if (refreshedExam && refreshedExam.attempts.length > 0) {
+        const gradable = refreshedExam.questions.map((eq) => eq.question);
+        for (const att of refreshedExam.attempts) {
+          const ansMap = new Map(
+            att.answers.map((a) => [
+              a.questionId,
+              { answerJson: a.answerJson, earnedPoints: a.earnedPoints },
+            ]),
+          );
+          const totals = evaluateExamAttempt(gradable, ansMap);
+          await prisma.examAttempt.update({
+            where: { id: att.id },
+            data: {
+              status: totals.status,
+              autoScore: totals.autoScore,
+              manualScore: totals.manualScore,
+              maxTotalPoints: totals.maxTotalPoints,
+              finalScore: totals.finalScore,
+            },
+          });
+        }
+      }
+    }
 
     return NextResponse.json({ ok: true, exam: updated });
   } catch (err) {

@@ -10,7 +10,13 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { prisma } from "@/lib/prisma";
-import { calculateTotalSkk, formatDateId, formatRupiah, type LearningMode } from "@/lib/skk";
+import {
+  calculateTotalSkk,
+  formatDateId,
+  formatRupiah,
+  pickActiveEnrollment,
+  type LearningMode,
+} from "@/lib/skk";
 
 export const dynamic = "force-dynamic";
 
@@ -35,7 +41,14 @@ export default async function KepalaDashboardPage() {
             classroom: {
               include: {
                 program: true,
-                teachingAssignments: { include: { subject: true } },
+                academicYear: true,
+                teachingAssignments: {
+                  include: {
+                    subject: true,
+                    modules: { where: { isPublished: true }, select: { id: true, estimatedJp: true } },
+                    sessions: { select: { id: true } },
+                  },
+                },
               },
             },
           },
@@ -52,31 +65,40 @@ export default async function KepalaDashboardPage() {
 
   const bopCount = students.filter((s) => s.fundingType === "BOP_GRATIS").length;
   const paketBStudents = students.filter(
-    (s) => s.enrollments[0]?.classroom.program.code === "PAKET_B",
+    (s) => pickActiveEnrollment(s.enrollments)?.classroom.program.code === "PAKET_B",
   ).length;
   const paketCStudents = students.filter(
-    (s) => s.enrollments[0]?.classroom.program.code === "PAKET_C",
+    (s) => pickActiveEnrollment(s.enrollments)?.classroom.program.code === "PAKET_C",
   ).length;
 
   const paidKas = invoices
     .filter((i) => i.status === "PAID")
     .reduce((s, i) => s + i.amount, 0);
 
-  // Average SKK completion ratio across active students
+  // Average SKK completion ratio across active students (scoped to active classroom modules/sessions)
   let skkRatioSum = 0;
   for (const st of students) {
-    const target =
-      st.enrollments[0]?.classroom.teachingAssignments.reduce(
-        (acc, ta) => acc + ta.subject.targetSkk,
-        0,
-      ) ?? 0;
+    const activeEnr = pickActiveEnrollment(st.enrollments);
+    const activeAssignments = activeEnr?.classroom.teachingAssignments ?? [];
+    const target = activeAssignments.reduce(
+      (acc, ta) => acc + ta.subject.targetSkk,
+      0,
+    );
+    const classModuleMap = new Map(
+      activeAssignments.flatMap((ta) => ta.modules.map((m) => [m.id, m.estimatedJp])),
+    );
+    const classSessionIds = new Set(
+      activeAssignments.flatMap((ta) => ta.sessions.map((s) => s.id)),
+    );
     const achieved = calculateTotalSkk([
-      ...st.progress.map((p) => ({
-        mode: "MANDIRI" as const,
-        jp: p.module.estimatedJp,
-      })),
+      ...st.progress
+        .filter((p) => classModuleMap.has(p.moduleId))
+        .map((p) => ({
+          mode: "MANDIRI" as const,
+          jp: classModuleMap.get(p.moduleId) ?? p.module.estimatedJp,
+        })),
       ...st.attendances
-        .filter((a) => a.status === "HADIR")
+        .filter((a) => a.status === "HADIR" && classSessionIds.has(a.sessionId))
         .map((a) => ({
           mode: a.session.mode as LearningMode,
           jp: a.session.durationJp,
@@ -101,7 +123,7 @@ export default async function KepalaDashboardPage() {
         <div className="flex flex-wrap gap-2">
           <Link
             href="/kepala/approval"
-            className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-amber-600 px-4 text-xs font-semibold text-white hover:bg-amber-700"
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-amber-700 px-4 text-xs font-semibold text-white hover:bg-amber-800"
           >
             Approval Dokumen QR ({pendingDocs})
           </Link>

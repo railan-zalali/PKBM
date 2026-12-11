@@ -45,10 +45,12 @@ export interface StudentFundingRow {
 export function AdminKeuanganManager({
   invoices,
   students,
+  programs,
   stats,
 }: {
   invoices: AdminInvoiceItem[];
   students: StudentFundingRow[];
+  programs: Array<{ code: string; name: string }>;
   stats: {
     paidTotalLabel: string;
     unpaidTotalLabel: string;
@@ -232,8 +234,11 @@ export function AdminKeuanganManager({
             className="min-h-10 rounded-xl border border-slate-300 px-3 text-xs"
           >
             <option value="ALL">Semua Program</option>
-            <option value="PAKET_B">Hanya Paket B</option>
-            <option value="PAKET_C">Hanya Paket C</option>
+            {programs.map((p) => (
+              <option key={p.code} value={p.code}>
+                Hanya {p.name}
+              </option>
+            ))}
           </select>
           <button
             type="submit"

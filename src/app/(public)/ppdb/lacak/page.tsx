@@ -108,12 +108,14 @@ export default async function LacakPpdbPage({
             Cek Status
           </button>
         </div>
-        <p className="text-xs text-slate-500 sm:col-span-3">
-          Contoh uji coba: <span className="font-mono">PPDB-2026-0001</span> (Tgl
-          Lahir <span className="font-mono">2001-03-15</span>) atau{" "}
-          <span className="font-mono">PPDB-2026-0002</span> (
-          <span className="font-mono">2011-07-08</span>).
-        </p>
+        {process.env.NODE_ENV !== "production" && (
+          <p className="text-xs text-slate-500 sm:col-span-3">
+            Contoh uji coba dev: <span className="font-mono">PPDB-2026-0001</span>{" "}
+            (Tgl Lahir <span className="font-mono">2001-03-15</span>) atau{" "}
+            <span className="font-mono">PPDB-2026-0002</span> (
+            <span className="font-mono">2011-07-08</span>).
+          </p>
+        )}
       </form>
 
       {regCode && birthDate && !application && (

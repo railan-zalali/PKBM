@@ -2,7 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { formatDateId } from "@/lib/skk";
+import { formatDateId, pickActiveEnrollment } from "@/lib/skk";
 import { buildSignedFileUrl } from "@/lib/storage";
 import {
   StudentSubmissionCard,
@@ -30,6 +30,7 @@ export default async function SiswaProjekPage({
         include: {
           classroom: {
             include: {
+              academicYear: true,
               teachingAssignments: {
                 include: {
                   subject: true,
@@ -50,7 +51,8 @@ export default async function SiswaProjekPage({
 
   if (!student) redirect("/masuk");
 
-  const classroom = student.enrollments[0]?.classroom;
+  const classroom = pickActiveEnrollment(student.enrollments)?.classroom;
+  const nowMs = Date.now();
   const allTasks: StudentTaskData[] = (classroom?.teachingAssignments ?? [])
     .flatMap((ta) =>
       ta.assignments.map((asg) => {
@@ -63,6 +65,7 @@ export default async function SiswaProjekPage({
           description: asg.description,
           subjectName: ta.subject.name,
           dueAtLabel: formatDateId(asg.dueAt),
+          isOverdue: !sub && asg.dueAt.getTime() < nowMs,
           maxScore: asg.maxScore,
           submission: sub
             ? {
@@ -74,6 +77,7 @@ export default async function SiswaProjekPage({
                 score: sub.score,
                 feedback: sub.feedback,
                 submittedAtLabel: formatDateId(sub.submittedAt),
+                isLate: sub.submittedAt.getTime() > asg.dueAt.getTime(),
               }
             : null,
         };

@@ -354,7 +354,7 @@ export function SiswaExamListClient({
                     {exam.displayStatus === "IN_PROGRESS" && (
                       <Link
                         href={`/siswa/ujian/${exam.id}`}
-                        className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-amber-600 px-5 text-sm font-bold text-white shadow-xs transition hover:bg-amber-700"
+                        className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-amber-700 px-5 text-sm font-bold text-white shadow-xs transition hover:bg-amber-800"
                       >
                         <span>Lanjutkan Ujian</span>
                         <ArrowRight className="h-4 w-4" />

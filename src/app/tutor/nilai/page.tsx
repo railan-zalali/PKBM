@@ -1,7 +1,11 @@
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { calculateTotalSkk, type LearningMode } from "@/lib/skk";
+import {
+  calculateTotalSkk,
+  normalizeAssignmentScoreTo100,
+  type LearningMode,
+} from "@/lib/skk";
 import {
   TutorNilaiManager,
   type TutorGradeClassData,
@@ -80,14 +84,17 @@ export default async function TutorNilaiPage() {
         }
         const achievedSkk = calculateTotalSkk(acts);
 
-        // Compute average assignment score
-        const subs = ta.assignments
-          .flatMap((a) => a.submissions)
-          .filter((s) => s.studentId === st.id && s.score !== null);
+        // Compute average assignment score normalized to 0-100 scale regardless of maxScore
+        const normalizedSubs = ta.assignments.flatMap((a) =>
+          a.submissions
+            .filter((s) => s.studentId === st.id && s.score !== null)
+            .map((s) => normalizeAssignmentScoreTo100(s.score, a.maxScore)),
+        );
         const autoAsg =
-          subs.length > 0
+          normalizedSubs.length > 0
             ? Math.round(
-                (subs.reduce((acc, s) => acc + (s.score ?? 0), 0) / subs.length) *
+                (normalizedSubs.reduce((acc, val) => acc + val, 0) /
+                  normalizedSubs.length) *
                   10,
               ) / 10
             : 0;

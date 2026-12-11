@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -437,12 +438,41 @@ export function CbtExamRoom({
     return () => clearInterval(timer);
   }, [handleFinalSubmit, initialRemainingSeconds]);
 
-  // Anti-cheat tab-switch & window blur listener with 1.5s cooldown
+  // Activate PortalShell distraction-free focus mode while inside active CBT exam
   useEffect(() => {
+    document.body.dataset.cbtFocus = "true";
+    window.dispatchEvent(new Event("pkbm-cbt-focus-change"));
+    return () => {
+      delete document.body.dataset.cbtFocus;
+      window.dispatchEvent(new Event("pkbm-cbt-focus-change"));
+    };
+  }, []);
+
+  // Keyboard Escape handler for CBT dialogs & drawer
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      if (violationModal) {
+        setViolationModal(null);
+      } else if (confirmOpen && !submitting) {
+        setConfirmOpen(false);
+      } else if (drawerOpen) {
+        setDrawerOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [violationModal, confirmOpen, submitting, drawerOpen]);
+
+  // Anti-cheat tab-switch listener calibrated to Page Visibility + 2.5s sustained blur
+  // so transient mobile battery/signal notifications or internal taps don't cause false-positive auto-submit
+  useEffect(() => {
+    let blurGraceTimer: ReturnType<typeof setTimeout> | null = null;
+
     const triggerViolation = async () => {
       if (isSubmittingRef.current || hasAutoSubmittedRef.current) return;
       const now = Date.now();
-      if (now - lastViolationAtRef.current < 1500) return;
+      if (now - lastViolationAtRef.current < 2500) return;
       lastViolationAtRef.current = now;
 
       try {
@@ -481,19 +511,35 @@ export function CbtExamRoom({
 
     const onVisibilityChange = () => {
       if (document.visibilityState === "hidden") {
+        if (blurGraceTimer) clearTimeout(blurGraceTimer);
         void triggerViolation();
       }
     };
 
     const onWindowBlur = () => {
-      void triggerViolation();
+      if (blurGraceTimer) clearTimeout(blurGraceTimer);
+      blurGraceTimer = setTimeout(() => {
+        if (!document.hasFocus()) {
+          void triggerViolation();
+        }
+      }, 2500);
+    };
+
+    const onWindowFocus = () => {
+      if (blurGraceTimer) {
+        clearTimeout(blurGraceTimer);
+        blurGraceTimer = null;
+      }
     };
 
     document.addEventListener("visibilitychange", onVisibilityChange);
     window.addEventListener("blur", onWindowBlur);
+    window.addEventListener("focus", onWindowFocus);
     return () => {
+      if (blurGraceTimer) clearTimeout(blurGraceTimer);
       document.removeEventListener("visibilitychange", onVisibilityChange);
       window.removeEventListener("blur", onWindowBlur);
+      window.removeEventListener("focus", onWindowFocus);
     };
   }, [examId, maxTabSwitches, router, storageKey, tabSwitchCount]);
 
@@ -779,13 +825,21 @@ export function CbtExamRoom({
           </div>
 
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
-            <span className="text-xs text-slate-500">
-              Pindah tab tercatat:{" "}
-              <strong>
-                {tabSwitchCount}
-                {maxTabSwitches > 0 ? ` / ${maxTabSwitches}` : ""}
-              </strong>
-            </span>
+            <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500">
+              <span>
+                Pindah tab tercatat:{" "}
+                <strong>
+                  {tabSwitchCount}
+                  {maxTabSwitches > 0 ? ` / ${maxTabSwitches}` : ""}
+                </strong>
+              </span>
+              <Link
+                href="/siswa/ujian"
+                className="font-semibold text-navy-900 underline hover:text-navy-800"
+              >
+                Keluar Sementara (Timer Tetap Berjalan)
+              </Link>
+            </div>
             <button
               type="button"
               onClick={() => {

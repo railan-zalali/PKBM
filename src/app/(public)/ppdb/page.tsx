@@ -6,12 +6,29 @@ import { PpdbForm } from "@/components/PpdbForm";
 export const dynamic = "force-dynamic";
 
 export default async function PpdbPage() {
-  const [institution, waves] = await Promise.all([
+  const [institution, waves, activePrograms] = await Promise.all([
     prisma.institutionSetting.findUnique({ where: { id: "default" } }),
-    prisma.ppdbWave.findMany({ orderBy: { createdAt: "desc" } }),
+    prisma.ppdbWave.findMany({
+      include: { _count: { select: { applications: true } } },
+      orderBy: { createdAt: "desc" },
+    }),
+    prisma.program.findMany({
+      where: { isActive: true },
+      orderBy: { code: "asc" },
+    }),
   ]);
 
-  const openWave = waves.find((w) => w.isOpen);
+  const todayIso = new Date().toLocaleDateString("en-CA", {
+    timeZone: "Asia/Jakarta",
+  });
+  const openWave =
+    waves.find(
+      (w) =>
+        w.isOpen &&
+        todayIso >= w.startDate &&
+        todayIso <= w.endDate &&
+        w._count.applications < w.quota,
+    ) ?? waves.find((w) => w.isOpen && w._count.applications < w.quota);
   const waveOpen = waves.length === 0 || Boolean(openWave);
 
   return (
@@ -40,6 +57,12 @@ export default async function PpdbPage() {
             whatsappNumber={institution?.whatsapp ?? "6281234567890"}
             waveOpen={waveOpen}
             waveName={openWave?.name}
+            programs={activePrograms.map((p) => ({
+              code: p.code,
+              title: p.name,
+              sub: `${p.equivalentLevel} • ${p.phases}`,
+              desc: p.description,
+            }))}
           />
         </div>
 

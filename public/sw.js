@@ -1,5 +1,5 @@
-const STATIC_CACHE = "pkbm-static-v1";
-const PAGES_CACHE = "pkbm-pages-v1";
+const STATIC_CACHE = "pkbm-static-v2";
+const PAGES_CACHE = "pkbm-public-pages-v2";
 const PRECACHE_URLS = ["/offline", "/manifest.json", "/icon.svg"];
 
 self.addEventListener("install", (event) => {
@@ -26,10 +26,10 @@ self.addEventListener("activate", (event) => {
   );
 });
 
-// Clear cached HTML pages on logout so shared devices never leak another user's view
+// Clear any cached HTML pages on logout so shared devices never leak user state
 self.addEventListener("message", (event) => {
   if (event.data && event.data.type === "CLEAR_USER_CACHE") {
-    caches.delete(PAGES_CACHE);
+    event.waitUntil(caches.delete(PAGES_CACHE));
   }
 });
 
@@ -40,13 +40,28 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
-  // UU PDP Security: NEVER cache API routes, private files, or generated PDFs
-  if (url.pathname.startsWith("/api/")) return;
+  // UU PDP Security: NEVER cache API routes, authenticated portals, private files, or generated PDFs
+  if (
+    url.pathname.startsWith("/api/") ||
+    url.pathname.startsWith("/siswa") ||
+    url.pathname.startsWith("/tutor") ||
+    url.pathname.startsWith("/admin") ||
+    url.pathname.startsWith("/kepala")
+  ) {
+    if (request.mode === "navigate") {
+      event.respondWith(
+        fetch(request).catch(() => caches.match("/offline")),
+      );
+    }
+    return;
+  }
 
   // Cache-first for immutable Next.js static assets & PWA icons
   if (
     url.pathname.startsWith("/_next/static/") ||
     url.pathname === "/icon.svg" ||
+    url.pathname === "/icon-192.png" ||
+    url.pathname === "/icon-512.png" ||
     url.pathname === "/manifest.json"
   ) {
     event.respondWith(
@@ -65,19 +80,18 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Network-first with read-cache fallback for public pages & opened learning modules
+  // Network-first with read-cache fallback ONLY for public institutional pages
   if (request.mode === "navigate") {
     event.respondWith(
       fetch(request)
         .then((res) => {
-          const cacheableRoute =
+          const isPublicBrochure =
             url.pathname === "/" ||
             url.pathname.startsWith("/profil") ||
             url.pathname.startsWith("/program") ||
             url.pathname.startsWith("/berita") ||
-            url.pathname.startsWith("/kontak") ||
-            url.pathname.startsWith("/siswa/kelas");
-          if (res.ok && cacheableRoute) {
+            url.pathname.startsWith("/kontak");
+          if (res.ok && isPublicBrochure) {
             const copy = res.clone();
             caches.open(PAGES_CACHE).then((c) => c.put(request, copy));
           }

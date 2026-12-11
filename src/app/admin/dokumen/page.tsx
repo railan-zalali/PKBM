@@ -1,4 +1,6 @@
+import { getRequestOrigin } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { pickActiveEnrollment } from "@/lib/skk";
 import { generateQrDataUri } from "@/lib/qr";
 import {
   AdminDokumenManager,
@@ -15,13 +17,18 @@ export default async function AdminDokumenPage() {
         user: { select: { name: true } },
         enrollments: {
           where: { status: "AKTIF" },
-          include: { classroom: { select: { name: true } } },
+          include: {
+            classroom: {
+              select: { name: true, academicYear: { select: { isActive: true } } },
+            },
+          },
         },
       },
       orderBy: { user: { name: "asc" } },
     }),
   ]);
 
+  const origin = await getRequestOrigin();
   const items: AdminDocItem[] = documents.map((d) => ({
     id: d.id,
     docType: d.docType,
@@ -35,8 +42,9 @@ export default async function AdminDokumenPage() {
     status: d.status,
     requestedByStudent: d.requestedByStudent,
     requestNote: d.requestNote,
+    rejectionNote: d.rejectionNote,
     approvedBy: d.approvedBy,
-    qrDataUri: generateQrDataUri(`/verifikasi/${d.verifyCode}`),
+    qrDataUri: generateQrDataUri(`${origin}/verifikasi/${d.verifyCode}`),
   }));
 
   return (
@@ -60,7 +68,9 @@ export default async function AdminDokumenPage() {
           id: s.id,
           name: s.user.name,
           nisn: s.nisn,
-          classroomName: s.enrollments[0]?.classroom.name ?? "Belum masuk rombel",
+          classroomName:
+            pickActiveEnrollment(s.enrollments)?.classroom.name ??
+            "Belum masuk rombel",
         }))}
       />
     </div>

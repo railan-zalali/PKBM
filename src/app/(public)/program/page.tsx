@@ -141,7 +141,7 @@ export default async function ProgramPage() {
             <div className="mt-6 flex justify-end">
               <Link
                 href="/ppdb"
-                className="inline-flex items-center gap-2 rounded-xl bg-amber-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-amber-700"
+                className="inline-flex items-center gap-2 rounded-xl bg-amber-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-amber-800"
               >
                 Daftar {prog.name} Sekarang <ArrowRight className="h-4 w-4" />
               </Link>

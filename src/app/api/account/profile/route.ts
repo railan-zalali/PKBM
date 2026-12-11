@@ -1,6 +1,13 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { getSession, hashPassword, verifyPassword } from "@/lib/auth";
+import {
+  SESSION_COOKIE_NAME,
+  getSession,
+  hashPassword,
+  signSessionToken,
+  verifyPassword,
+  type UserRole,
+} from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { recordAuditLog } from "@/lib/audit";
 
@@ -58,9 +65,12 @@ export async function POST(request: Request) {
       );
     }
 
-    await prisma.user.update({
+    const updatedUser = await prisma.user.update({
       where: { id: user.id },
-      data: { passwordHash: hashPassword(data.newPassword) },
+      data: {
+        passwordHash: hashPassword(data.newPassword),
+        sessionVersion: { increment: 1 },
+      },
     });
 
     await recordAuditLog({
@@ -73,7 +83,24 @@ export async function POST(request: Request) {
       summary: `${user.name} memperbarui kata sandi akun secara mandiri.`,
     });
 
-    return NextResponse.json({ ok: true });
+    const refreshedToken = signSessionToken({
+      userId: updatedUser.id,
+      email: updatedUser.email,
+      name: updatedUser.name,
+      role: updatedUser.role as UserRole,
+      sv: updatedUser.sessionVersion,
+    });
+
+    const response = NextResponse.json({ ok: true });
+    response.cookies.set(SESSION_COOKIE_NAME, refreshedToken, {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+      path: "/",
+      maxAge: 60 * 60 * 24 * 7,
+    });
+
+    return response;
   }
 
   if (data.action === "requestDapodikCorrection") {

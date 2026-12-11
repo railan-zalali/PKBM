@@ -27,6 +27,8 @@ async function main() {
       whatsapp: "6281234567890",
       email: "halo@pkbmtunasmandiri.sch.id",
       serviceHours: "Senin–Sabtu, 08.00–17.00 WIB (Kelas Pekerja s.d. 20.30 WIB)",
+      bankAccountInfo:
+        "Bank BJB / BRI • 0124-8899-2026 a.n. Yayasan PKBM Tunas Mandiri",
       vision:
         "Menjadi pusat pendidikan kesetaraan dan pemberdayaan masyarakat yang kredibel, inklusif, dan adaptif terhadap perkembangan era digital.",
       mission:

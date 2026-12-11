@@ -47,10 +47,14 @@ export async function POST(request: Request) {
   }
 
   const email = parsed.data.email.toLowerCase();
-  const [dupUser, dupNisn] = await Promise.all([
+  const [dupUser, dupNisn, dupNik] = await Promise.all([
     prisma.user.findUnique({ where: { email }, select: { id: true } }),
     prisma.studentProfile.findUnique({
       where: { nisn: parsed.data.nisn },
+      select: { id: true },
+    }),
+    prisma.studentProfile.findUnique({
+      where: { nik: parsed.data.nik },
       select: { id: true },
     }),
   ]);
@@ -63,6 +67,12 @@ export async function POST(request: Request) {
   if (dupNisn) {
     return NextResponse.json(
       { error: `NISN ${parsed.data.nisn} sudah terdaftar.` },
+      { status: 409 },
+    );
+  }
+  if (dupNik) {
+    return NextResponse.json(
+      { error: `NIK ${parsed.data.nik} sudah terdaftar pada warga belajar lain.` },
       { status: 409 },
     );
   }
@@ -140,6 +150,9 @@ export async function PATCH(request: Request) {
           name: parsed.data.name,
           phone: parsed.data.phone || null,
           isActive: parsed.data.status === "AKTIF",
+          ...(parsed.data.status !== "AKTIF"
+            ? { sessionVersion: { increment: 1 } }
+            : {}),
         },
       });
       return tx.studentProfile.update({
@@ -160,7 +173,7 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ ok: true, student: updated });
   } catch {
     return NextResponse.json(
-      { error: "NISN sudah dipakai warga belajar lain." },
+      { error: "NISN atau NIK sudah dipakai warga belajar lain." },
       { status: 409 },
     );
   }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   ClipboardCheck,
   Plus,
@@ -34,6 +34,7 @@ export interface GraderSubmissionItem {
   score: number | null;
   feedback: string | null;
   submittedAtLabel: string;
+  isLate?: boolean;
 }
 
 export interface TutorAssignmentSummary {
@@ -97,6 +98,16 @@ export function TutorTugasGrader({
     activeSub?.feedback ?? "",
   );
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!activeSub) return;
+    setScoreInput(
+      activeSub.score !== null && activeSub.score !== undefined
+        ? String(activeSub.score)
+        : "85",
+    );
+    setFeedbackInput(activeSub.feedback ?? "");
+  }, [activeSub?.id]);
   const [notice, setNotice] = useState<{ type: "ok" | "err"; text: string } | null>(
     null,
   );
@@ -189,6 +200,8 @@ export function TutorTugasGrader({
     setNotice(null);
     try {
       const isEditing = Boolean(editingId);
+      const cleanDueDate = asgForm.dueAt.slice(0, 10);
+      const dueAtPayload = `${cleanDueDate}T23:59:00+07:00`;
       const res = await fetch("/api/tutor/assignments", {
         method: isEditing ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
@@ -199,12 +212,12 @@ export function TutorTugasGrader({
                 type: asgForm.type,
                 title: asgForm.title,
                 description: asgForm.description,
-                dueAt: `${asgForm.dueAt}T23:59:00+07:00`,
+                dueAt: dueAtPayload,
                 maxScore: Number(asgForm.maxScore),
               }
             : {
                 ...asgForm,
-                dueAt: `${asgForm.dueAt}T23:59:00+07:00`,
+                dueAt: dueAtPayload,
               },
         ),
       });
@@ -362,15 +375,22 @@ export function TutorTugasGrader({
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span
-                          className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                            sub.assignmentType === "PROJEK_P5"
-                              ? "bg-amber-100 text-amber-800"
-                              : "bg-navy-50 text-navy-900"
-                          }`}
-                        >
-                          {sub.assignmentType === "PROJEK_P5" ? "Projek P5" : "Tugas"}
-                        </span>
+                        <div className="flex items-center gap-1.5">
+                          <span
+                            className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                              sub.assignmentType === "PROJEK_P5"
+                                ? "bg-amber-100 text-amber-800"
+                                : "bg-navy-50 text-navy-900"
+                            }`}
+                          >
+                            {sub.assignmentType === "PROJEK_P5" ? "Projek P5" : "Tugas"}
+                          </span>
+                          {sub.isLate && (
+                            <span className="rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-bold text-rose-800">
+                              Terlambat
+                            </span>
+                          )}
+                        </div>
                         <span
                           className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
                             sub.score !== null
@@ -407,9 +427,16 @@ export function TutorTugasGrader({
               ) : (
                 <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
                   <div className="border-b border-slate-100 pb-3">
-                    <p className="text-xs font-bold text-teal-700">
-                      {activeSub.classroomName} • {activeSub.subjectName}
-                    </p>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-xs font-bold text-teal-700">
+                        {activeSub.classroomName} • {activeSub.subjectName}
+                      </p>
+                      {activeSub.isLate && (
+                        <span className="rounded-full bg-rose-100 px-2.5 py-0.5 text-[11px] font-bold text-rose-800">
+                          Dikumpulkan Terlambat ({activeSub.submittedAtLabel})
+                        </span>
+                      )}
+                    </div>
                     <h2 className="font-display text-lg font-bold text-slate-900">
                       {activeSub.studentName}{" "}
                       <span className="font-mono text-xs font-normal text-slate-500">

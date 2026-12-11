@@ -65,6 +65,10 @@ export default async function SiswaKeuanganPage() {
         nisn={student.nisn}
         fundingType={student.fundingType}
         whatsappNumber={institution?.whatsapp ?? "6281234567890"}
+        bankAccountInfo={
+          institution?.bankAccountInfo ??
+          "Bank BJB / BRI • 0124-8899-2026 a.n. Yayasan PKBM Tunas Mandiri"
+        }
         invoices={rows}
       />
     </div>

@@ -105,6 +105,7 @@ export default async function SiswaKelasDetailPage({
   });
   const viewedModIds = new Set(viewRecords.map((v) => v.moduleId));
 
+  const nowMs = Date.now();
   const tasks: StudentTaskData[] = ta.assignments.map((asg) => {
     const sub = asg.submissions[0] ?? null;
     return {
@@ -114,6 +115,7 @@ export default async function SiswaKelasDetailPage({
       description: asg.description,
       subjectName: ta.subject.name,
       dueAtLabel: formatDateId(asg.dueAt),
+      isOverdue: !sub && asg.dueAt.getTime() < nowMs,
       maxScore: asg.maxScore,
       submission: sub
         ? {
@@ -123,6 +125,7 @@ export default async function SiswaKelasDetailPage({
             score: sub.score,
             feedback: sub.feedback,
             submittedAtLabel: formatDateId(sub.submittedAt),
+            isLate: sub.submittedAt.getTime() > asg.dueAt.getTime(),
           }
         : null,
     };

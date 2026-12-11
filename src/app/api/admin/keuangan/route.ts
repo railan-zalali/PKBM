@@ -12,7 +12,7 @@ const actionSchema = z.discriminatedUnion("action", [
     title: z.string().trim().min(4, "Judul tagihan minimal 4 karakter"),
     period: z.string().trim().min(3, "Periode wajib diisi (mis. 2027-01)"),
     dueDate: z.string().trim().optional(),
-    programCode: z.enum(["ALL", "PAKET_B", "PAKET_C"]).default("ALL"),
+    programCode: z.string().trim().toUpperCase().default("ALL"),
     customAmount: z.coerce.number().int().min(0).optional(),
   }),
   z.object({
@@ -42,14 +42,13 @@ async function generateReceiptNumber(): Promise<string> {
   const paidCount = await prisma.invoice.count({
     where: { receiptNumber: { not: null } },
   });
-  for (let i = 1; i <= 10; i++) {
-    const candidate = `KWT-${year}-${String(paidCount + i).padStart(4, "0")}`;
-    const dup = await prisma.invoice.findUnique({
-      where: { receiptNumber: candidate },
-      select: { id: true },
-    });
-    if (!dup) return candidate;
-  }
+  const rand = crypto.randomBytes(2).toString("hex").toUpperCase();
+  const candidate = `KWT-${year}-${String(paidCount + 1).padStart(4, "0")}-${rand}`;
+  const dup = await prisma.invoice.findUnique({
+    where: { receiptNumber: candidate },
+    select: { id: true },
+  });
+  if (!dup) return candidate;
   return `KWT-${year}-${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
 }
 

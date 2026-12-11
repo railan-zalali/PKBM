@@ -78,6 +78,7 @@ export async function POST(request: Request) {
       email: user.email,
       name: user.name,
       role,
+      sv: user.sessionVersion,
     });
 
     const response = NextResponse.json({

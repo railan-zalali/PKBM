@@ -50,9 +50,18 @@ export function checkRateLimit(params: {
 }
 
 export function getClientIp(request: Request): string {
+  // Prefer reverse-proxy real IP headers; use rightmost untrusted hop or first valid IP token
+  const realIp = request.headers.get("x-real-ip")?.trim();
+  if (realIp) return realIp.slice(0, 64);
   const xff = request.headers.get("x-forwarded-for");
-  if (xff) return xff.split(",")[0].trim();
-  return request.headers.get("x-real-ip")?.trim() || "local";
+  if (xff) {
+    const parts = xff
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (parts.length > 0) return parts[parts.length - 1].slice(0, 64);
+  }
+  return "local";
 }
 
 export function resetRateLimitKey(key: string): void {

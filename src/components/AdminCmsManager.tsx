@@ -30,6 +30,7 @@ interface InstitutionData {
   whatsapp: string;
   email: string;
   serviceHours: string;
+  bankAccountInfo: string;
   vision: string;
   mission: string;
 }
@@ -420,6 +421,20 @@ export function AdminCmsManager({
                   setInstForm({ ...instForm, serviceHours: e.target.value })
                 }
                 className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm"
+              />
+            </div>
+            <div className="sm:col-span-2">
+              <label className="mb-1 block text-xs font-semibold text-slate-700">
+                Rekening Resmi Pembayaran SPP (Tampil di Portal Keuangan Warga Belajar) *
+              </label>
+              <input
+                required
+                value={instForm.bankAccountInfo}
+                onChange={(e) =>
+                  setInstForm({ ...instForm, bankAccountInfo: e.target.value })
+                }
+                placeholder="Contoh: Bank BJB / BRI • 0124-8899-2026 a.n. Yayasan PKBM Tunas Mandiri"
+                className="w-full rounded-xl border border-slate-300 px-3 py-2.5 font-mono text-sm"
               />
             </div>
             <div className="sm:col-span-2">

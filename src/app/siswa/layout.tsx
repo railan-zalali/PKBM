@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { pickActiveEnrollment } from "@/lib/skk";
 import { PortalShell, type PortalNavItem } from "@/components/PortalShell";
 
 export const dynamic = "force-dynamic";
@@ -25,6 +26,7 @@ export default async function SiswaLayout({
           include: {
             classroom: {
               include: {
+                academicYear: true,
                 teachingAssignments: {
                   include: {
                     assignments: { select: { id: true } },
@@ -57,7 +59,7 @@ export default async function SiswaLayout({
 
   if (!student) redirect("/masuk");
 
-  const activeClassroom = student.enrollments[0]?.classroom;
+  const activeClassroom = pickActiveEnrollment(student.enrollments)?.classroom;
   const submittedIds = new Set(student.submissions.map((s) => s.assignmentId));
   const finishedExamIds = new Set(student.examAttempts.map((a) => a.examId));
 

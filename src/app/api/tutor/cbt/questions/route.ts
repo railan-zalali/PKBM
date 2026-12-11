@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getSession } from "@/lib/auth";
-import type { ChoiceOption, QuestionType } from "@/lib/cbt";
+import { normalizeAndValidateQuestionPayload } from "@/lib/cbt";
 import { prisma } from "@/lib/prisma";
 
 const optionItemSchema = z.object({
@@ -26,134 +26,6 @@ const createQuestionSchema = z.object({
     .default(10),
   explanation: z.string().trim().optional().nullable(),
 });
-
-function normalizeAndValidateQuestionPayload(input: {
-  type: QuestionType;
-  options?: ChoiceOption[];
-  correctAnswer: string | string[];
-}):
-  | { ok: true; optionsJson: string | null; correctAnswerJson: string }
-  | { ok: false; error: string } {
-  const { type, options, correctAnswer } = input;
-
-  if (type === "PG" || type === "PG_KOMPLEKS") {
-    const cleanedOptions = (options ?? [])
-      .map((opt) => ({
-        key: opt.key.trim().toUpperCase(),
-        text: opt.text.trim(),
-      }))
-      .filter((opt) => opt.key.length > 0 && opt.text.length > 0);
-
-    if (cleanedOptions.length < 2) {
-      return {
-        ok: false,
-        error: "Soal Pilihan Ganda memerlukan minimal 2 opsi jawaban.",
-      };
-    }
-
-    const keySet = new Set<string>();
-    for (const opt of cleanedOptions) {
-      if (keySet.has(opt.key)) {
-        return {
-          ok: false,
-          error: `Kode opsi "${opt.key}" duplikat.`,
-        };
-      }
-      keySet.add(opt.key);
-    }
-
-    if (type === "PG") {
-      if (typeof correctAnswer !== "string") {
-        return {
-          ok: false,
-          error: "Kunci jawaban Pilihan Ganda harus berupa 1 kode opsi (misal: A).",
-        };
-      }
-      const key = correctAnswer.trim().toUpperCase();
-      if (!key || !keySet.has(key)) {
-        return {
-          ok: false,
-          error: "Kunci jawaban Pilihan Ganda harus sesuai dengan salah satu opsi.",
-        };
-      }
-      return {
-        ok: true,
-        optionsJson: JSON.stringify(cleanedOptions),
-        correctAnswerJson: JSON.stringify(key),
-      };
-    }
-
-    // PG_KOMPLEKS
-    const rawArr = Array.isArray(correctAnswer)
-      ? correctAnswer
-      : typeof correctAnswer === "string" && correctAnswer.trim()
-        ? correctAnswer.split(",")
-        : [];
-    const normalizedKeys = Array.from(
-      new Set(rawArr.map((k) => k.trim().toUpperCase()).filter(Boolean)),
-    );
-
-    if (normalizedKeys.length < 1) {
-      return {
-        ok: false,
-        error: "Pilih minimal 1 kunci jawaban benar untuk Pilihan Ganda Kompleks.",
-      };
-    }
-
-    for (const k of normalizedKeys) {
-      if (!keySet.has(k)) {
-        return {
-          ok: false,
-          error: `Kunci jawaban "${k}" tidak ditemukan pada daftar opsi.`,
-        };
-      }
-    }
-
-    return {
-      ok: true,
-      optionsJson: JSON.stringify(cleanedOptions),
-      correctAnswerJson: JSON.stringify(normalizedKeys),
-    };
-  }
-
-  if (type === "ISIAN_SINGKAT") {
-    if (typeof correctAnswer !== "string") {
-      return {
-        ok: false,
-        error: "Kunci jawaban Isian Singkat harus berupa teks.",
-      };
-    }
-    const variants = correctAnswer
-      .split("|")
-      .map((s) => s.trim())
-      .filter(Boolean);
-    if (variants.length < 1) {
-      return {
-        ok: false,
-        error: "Masukkan minimal 1 variasi kunci jawaban Isian Singkat.",
-      };
-    }
-    return {
-      ok: true,
-      optionsJson: null,
-      correctAnswerJson: JSON.stringify(variants.join("|")),
-    };
-  }
-
-  // ESAI
-  if (typeof correctAnswer !== "string" || correctAnswer.trim().length < 3) {
-    return {
-      ok: false,
-      error: "Rubrik penilaian / acuan jawaban Esai minimal 3 karakter.",
-    };
-  }
-
-  return {
-    ok: true,
-    optionsJson: null,
-    correctAnswerJson: JSON.stringify(correctAnswer.trim()),
-  };
-}
 
 export async function POST(request: Request) {
   const session = await getSession();

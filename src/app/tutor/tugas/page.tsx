@@ -65,7 +65,9 @@ export default async function TutorTugasPage({
         type: asg.type,
         title: asg.title,
         description: asg.description,
-        dueAtIso: asg.dueAt.toISOString().slice(0, 10),
+        dueAtIso: asg.dueAt.toLocaleDateString("en-CA", {
+          timeZone: "Asia/Jakarta",
+        }),
         dueAtLabel: formatDateId(asg.dueAt),
         maxScore: asg.maxScore,
         submissionCount: asg.submissions.length,
@@ -96,6 +98,7 @@ export default async function TutorTugasPage({
           score: sub.score,
           feedback: sub.feedback,
           submittedAtLabel: formatDateId(sub.submittedAt),
+          isLate: sub.submittedAt.getTime() > asg.dueAt.getTime(),
         })),
       ),
     );

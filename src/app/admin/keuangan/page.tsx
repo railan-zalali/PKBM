@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { formatRupiah } from "@/lib/skk";
+import { formatRupiah, pickActiveEnrollment } from "@/lib/skk";
 import { buildSignedFileUrl } from "@/lib/storage";
 import {
   AdminKeuanganManager,
@@ -10,7 +10,7 @@ import {
 export const dynamic = "force-dynamic";
 
 export default async function AdminKeuanganPage() {
-  const [invoices, students] = await Promise.all([
+  const [invoices, students, programs] = await Promise.all([
     prisma.invoice.findMany({
       include: {
         student: {
@@ -18,7 +18,11 @@ export default async function AdminKeuanganPage() {
             user: { select: { name: true } },
             enrollments: {
               where: { status: "AKTIF" },
-              include: { classroom: { select: { name: true } } },
+              include: {
+                classroom: {
+                  include: { academicYear: { select: { isActive: true } } },
+                },
+              },
             },
           },
         },
@@ -31,10 +35,19 @@ export default async function AdminKeuanganPage() {
         user: { select: { name: true } },
         enrollments: {
           where: { status: "AKTIF" },
-          include: { classroom: { select: { name: true } } },
+          include: {
+            classroom: {
+              include: { academicYear: { select: { isActive: true } } },
+            },
+          },
         },
       },
       orderBy: { user: { name: "asc" } },
+    }),
+    prisma.program.findMany({
+      where: { isActive: true },
+      orderBy: { sortOrder: "asc" },
+      select: { code: true, name: true },
     }),
   ]);
 
@@ -56,7 +69,9 @@ export default async function AdminKeuanganPage() {
     studentId: inv.studentId,
     studentName: inv.student.user.name,
     nisn: inv.student.nisn,
-    classroomName: inv.student.enrollments[0]?.classroom.name ?? "Belum masuk rombel",
+    classroomName:
+      pickActiveEnrollment(inv.student.enrollments)?.classroom.name ??
+      "Belum masuk rombel",
     fundingType: inv.student.fundingType,
     title: inv.title,
     period: inv.period,
@@ -78,7 +93,7 @@ export default async function AdminKeuanganPage() {
     id: s.id,
     name: s.user.name,
     nisn: s.nisn,
-    classroomName: s.enrollments[0]?.classroom.name ?? "-",
+    classroomName: pickActiveEnrollment(s.enrollments)?.classroom.name ?? "-",
     fundingType: s.fundingType,
   }));
 
@@ -100,6 +115,7 @@ export default async function AdminKeuanganPage() {
       <AdminKeuanganManager
         invoices={serializedInvoices}
         students={studentRows}
+        programs={programs}
         stats={{
           paidTotalLabel: formatRupiah(paidTotal),
           unpaidTotalLabel: formatRupiah(unpaidTotal),

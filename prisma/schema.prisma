@@ -24,21 +24,23 @@ model InstitutionSetting {
   whatsapp            String
   email               String
   serviceHours        String
+  bankAccountInfo     String   @default("Bank BJB / BRI • 0124-8899-2026 a.n. Yayasan PKBM Tunas Mandiri")
   vision              String
   mission             String
   updatedAt           DateTime @updatedAt
 }
 
 model User {
-  id           String          @id @default(cuid())
-  email        String          @unique
-  name         String
-  passwordHash String
-  role         String // WARGA_BELAJAR | TUTOR | ADMIN | KEPALA_PKBM
-  phone        String?
-  isActive     Boolean         @default(true)
-  createdAt    DateTime        @default(now())
-  updatedAt    DateTime        @updatedAt
+  id             String          @id @default(cuid())
+  email          String          @unique
+  name           String
+  passwordHash   String
+  role           String // WARGA_BELAJAR | TUTOR | ADMIN | KEPALA_PKBM
+  phone          String?
+  isActive       Boolean         @default(true)
+  sessionVersion Int             @default(1)
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
 
   studentProfile StudentProfile?
   tutorProfile   TutorProfile?
@@ -51,6 +53,8 @@ model AcademicYear {
   semester   String // "GANJIL" | "GENAP"
   isActive   Boolean     @default(false)
   classrooms Classroom[]
+
+  @@unique([name, semester])
 }
 
 model Program {
@@ -100,7 +104,7 @@ model StudentProfile {
   id          String           @id @default(cuid())
   userId      String           @unique
   nisn        String           @unique
-  nik         String
+  nik         String           @unique
   birthPlace  String
   birthDate   String
   motherName  String
@@ -398,7 +402,7 @@ model PpdbApplication {
   guardianName       String?
   guardianPhone      String?
   occupation         String?
-  programCode        String // PAKET_B | PAKET_C
+  programCode        String // PAKET_B | PAKET_C | extensible
   entryType          String // BARU | PINDAHAN
   fundingRequest     String // BOP_GRATIS | MANDIRI_BERBAYAR
   previousSchool     String
@@ -411,6 +415,9 @@ model PpdbApplication {
   updatedAt          DateTime       @updatedAt
   wave               PpdbWave?      @relation(fields: [waveId], references: [id], onDelete: SetNull)
   documents          PpdbDocument[]
+
+  @@index([status])
+  @@index([nik])
 }
 
 model PpdbDocument {
@@ -449,6 +456,9 @@ model Invoice {
   paidAt          DateTime?
   createdAt       DateTime       @default(now())
   student         StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@index([studentId, status])
+  @@index([period])
 }
 
 model SubjectGrade {
@@ -499,12 +509,15 @@ model DigitalDocument {
   bodyText           String?
   requestedByStudent Boolean         @default(false)
   requestNote        String?
-  status             String          @default("PENDING_APPROVAL") // DRAFT_REQUEST | PENDING_APPROVAL | VALID | REVOKED
+  status             String          @default("PENDING_APPROVAL") // DRAFT_REQUEST | PENDING_APPROVAL | VALID | REVOKED | REJECTED
+  rejectionNote      String?
   approvedBy         String?
   approvedAt         DateTime?
   createdAt          DateTime        @default(now())
   student            StudentProfile? @relation(fields: [studentId], references: [id], onDelete: SetNull)
   reportCard         ReportCard?
+
+  @@index([status])
 }
 
 model NewsPost {
@@ -534,5 +547,8 @@ model AuditLog {
   targetType String
   targetId   String?
   summary    String
+  isResolved Boolean  @default(false)
   createdAt  DateTime @default(now())
+
+  @@index([action, isResolved])
 }

@@ -2,132 +2,13 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getSession } from "@/lib/auth";
 import {
+  evaluateExamAttempt,
+  normalizeAndValidateQuestionPayload,
   safeParseJson,
   type ChoiceOption,
   type QuestionType,
 } from "@/lib/cbt";
 import { prisma } from "@/lib/prisma";
-
-function normalizeAndValidateQuestionPayload(input: {
-  type: QuestionType;
-  options?: ChoiceOption[];
-  correctAnswer: string | string[];
-}):
-  | { ok: true; optionsJson: string | null; correctAnswerJson: string }
-  | { ok: false; error: string } {
-  const { type, options, correctAnswer } = input;
-
-  if (type === "PG" || type === "PG_KOMPLEKS") {
-    const cleanedOptions = (options ?? [])
-      .map((opt) => ({
-        key: opt.key.trim().toUpperCase(),
-        text: opt.text.trim(),
-      }))
-      .filter((opt) => opt.key.length > 0 && opt.text.length > 0);
-
-    if (cleanedOptions.length < 2) {
-      return {
-        ok: false,
-        error: "Soal Pilihan Ganda memerlukan minimal 2 opsi jawaban.",
-      };
-    }
-
-    const keySet = new Set<string>();
-    for (const opt of cleanedOptions) {
-      if (keySet.has(opt.key)) {
-        return { ok: false, error: `Kode opsi "${opt.key}" duplikat.` };
-      }
-      keySet.add(opt.key);
-    }
-
-    if (type === "PG") {
-      if (typeof correctAnswer !== "string") {
-        return {
-          ok: false,
-          error: "Kunci jawaban Pilihan Ganda harus berupa 1 kode opsi (misal: A).",
-        };
-      }
-      const key = correctAnswer.trim().toUpperCase();
-      if (!key || !keySet.has(key)) {
-        return {
-          ok: false,
-          error: "Kunci jawaban Pilihan Ganda harus sesuai dengan salah satu opsi.",
-        };
-      }
-      return {
-        ok: true,
-        optionsJson: JSON.stringify(cleanedOptions),
-        correctAnswerJson: JSON.stringify(key),
-      };
-    }
-
-    const rawArr = Array.isArray(correctAnswer)
-      ? correctAnswer
-      : typeof correctAnswer === "string" && correctAnswer.trim()
-        ? correctAnswer.split(",")
-        : [];
-    const normalizedKeys = Array.from(
-      new Set(rawArr.map((k) => k.trim().toUpperCase()).filter(Boolean)),
-    );
-
-    if (normalizedKeys.length < 1) {
-      return {
-        ok: false,
-        error: "Pilih minimal 1 kunci jawaban benar untuk Pilihan Ganda Kompleks.",
-      };
-    }
-    for (const k of normalizedKeys) {
-      if (!keySet.has(k)) {
-        return {
-          ok: false,
-          error: `Kunci jawaban "${k}" tidak ditemukan pada daftar opsi.`,
-        };
-      }
-    }
-    return {
-      ok: true,
-      optionsJson: JSON.stringify(cleanedOptions),
-      correctAnswerJson: JSON.stringify(normalizedKeys),
-    };
-  }
-
-  if (type === "ISIAN_SINGKAT") {
-    if (typeof correctAnswer !== "string") {
-      return {
-        ok: false,
-        error: "Kunci jawaban Isian Singkat harus berupa teks.",
-      };
-    }
-    const variants = correctAnswer
-      .split("|")
-      .map((s) => s.trim())
-      .filter(Boolean);
-    if (variants.length < 1) {
-      return {
-        ok: false,
-        error: "Masukkan minimal 1 variasi kunci jawaban Isian Singkat.",
-      };
-    }
-    return {
-      ok: true,
-      optionsJson: null,
-      correctAnswerJson: JSON.stringify(variants.join("|")),
-    };
-  }
-
-  if (typeof correctAnswer !== "string" || correctAnswer.trim().length < 3) {
-    return {
-      ok: false,
-      error: "Rubrik penilaian / acuan jawaban Esai minimal 3 karakter.",
-    };
-  }
-
-  return {
-    ok: true,
-    optionsJson: null,
-    correctAnswerJson: JSON.stringify(correctAnswer.trim()),
-  };
-}
 
 const optionItemSchema = z.object({
   key: z.string().trim().min(1, "Kode opsi wajib diisi."),
@@ -182,6 +63,72 @@ async function authorizeQuestionAccess(
   }
 
   return { status: 200 as const, question };
+}
+
+/**
+ * Re-evaluates all finished ExamAttempts (`SUBMITTED` / `GRADED`) for exams that use
+ * `questionId` whenever answer keys or points are updated by a Tutor (BUG-06).
+ */
+async function rescoreAffectedAttempts(questionId: string): Promise<void> {
+  const affectedExams = await prisma.exam.findMany({
+    where: {
+      questions: { some: { questionId } },
+    },
+    include: {
+      questions: { include: { question: true } },
+      attempts: {
+        where: { status: { in: ["SUBMITTED", "GRADED"] } },
+        include: { answers: true },
+      },
+    },
+  });
+
+  for (const exam of affectedExams) {
+    const gradableQuestions = exam.questions.map((eq) => eq.question);
+    for (const attempt of exam.attempts) {
+      const answersMap = new Map(
+        attempt.answers.map((a) => [
+          a.questionId,
+          { answerJson: a.answerJson, earnedPoints: a.earnedPoints },
+        ]),
+      );
+      const totals = evaluateExamAttempt(gradableQuestions, answersMap);
+
+      await prisma.$transaction([
+        ...totals.gradedAnswers.map((ga) =>
+          prisma.examAnswer.upsert({
+            where: {
+              attemptId_questionId: {
+                attemptId: attempt.id,
+                questionId: ga.questionId,
+              },
+            },
+            update: {
+              isCorrect: ga.isCorrect,
+              earnedPoints: ga.earnedPoints,
+            },
+            create: {
+              attemptId: attempt.id,
+              questionId: ga.questionId,
+              answerJson: null,
+              isCorrect: ga.isCorrect,
+              earnedPoints: ga.earnedPoints,
+            },
+          }),
+        ),
+        prisma.examAttempt.update({
+          where: { id: attempt.id },
+          data: {
+            status: totals.status,
+            autoScore: totals.autoScore,
+            manualScore: totals.manualScore,
+            maxTotalPoints: totals.maxTotalPoints,
+            finalScore: totals.finalScore,
+          },
+        }),
+      ]);
+    }
+  }
 }
 
 export async function PATCH(
@@ -263,6 +210,15 @@ export async function PATCH(
           : {}),
       },
     });
+
+    const gradingChanged =
+      updated.correctAnswerJson !== existing.correctAnswerJson ||
+      updated.points !== existing.points ||
+      updated.type !== existing.type;
+
+    if (gradingChanged) {
+      await rescoreAffectedAttempts(updated.id);
+    }
 
     return NextResponse.json({ ok: true, question: updated });
   } catch (err) {

@@ -27,9 +27,18 @@ export interface AdminDocItem {
   status: string;
   requestedByStudent: boolean;
   requestNote: string | null;
+  rejectionNote?: string | null;
   approvedBy: string | null;
   qrDataUri: string;
 }
+
+const ADMIN_DOC_STATUS_LABELS: Record<string, string> = {
+  DRAFT_REQUEST: "Pengajuan Warga Belajar",
+  PENDING_APPROVAL: "Menunggu TTD Kepala PKBM",
+  VALID: "Sah (Ber-QR)",
+  REJECTED: "Ditolak",
+  REVOKED: "Dicabut",
+};
 
 export function AdminDokumenManager({
   documents,
@@ -48,6 +57,8 @@ export function AdminDokumenManager({
       "Adalah benar Warga Belajar aktif pada Program Pendidikan Kesetaraan di PKBM Tunas Mandiri dan terdaftar resmi pada Dapodik Kemendikdasmen.",
   });
   const [busy, setBusy] = useState(false);
+  const [rejectingId, setRejectingId] = useState<string | null>(null);
+  const [rejectionNoteInput, setRejectionNoteInput] = useState("");
   const [notice, setNotice] = useState<{ type: "ok" | "err"; text: string } | null>(
     null,
   );
@@ -201,6 +212,7 @@ export function AdminDokumenManager({
           { key: "DRAFT_REQUEST", label: "Pengajuan Warga Belajar" },
           { key: "PENDING_APPROVAL", label: "Menunggu TTD Kepala PKBM" },
           { key: "VALID", label: "Sah (Ber-QR)" },
+          { key: "REJECTED", label: "Ditolak" },
           { key: "REVOKED", label: "Dicabut" },
         ].map((f) => (
           <button
@@ -247,7 +259,7 @@ export function AdminDokumenManager({
                             : "bg-red-100 text-red-700"
                     }`}
                   >
-                    {doc.status}
+                    {ADMIN_DOC_STATUS_LABELS[doc.status] ?? doc.status}
                   </span>
                 </div>
                 <p className="mt-0.5 font-display text-sm font-bold text-slate-900">
@@ -261,6 +273,50 @@ export function AdminDokumenManager({
                   <p className="mt-1 text-xs font-medium text-blue-800">
                     Keperluan Permintaan: &ldquo;{doc.requestNote}&rdquo;
                   </p>
+                )}
+                {doc.rejectionNote && (
+                  <p className="mt-1 text-xs font-medium text-red-700">
+                    Alasan Ditolak: &ldquo;{doc.rejectionNote}&rdquo;
+                  </p>
+                )}
+                {rejectingId === doc.id && (
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
+                    <input
+                      value={rejectionNoteInput}
+                      onChange={(e) => setRejectionNoteInput(e.target.value)}
+                      placeholder="Alasan penolakan (contoh: SPP belum lunas / belum lulus)"
+                      className="min-h-9 w-64 rounded-xl border border-red-300 px-3 text-xs"
+                    />
+                    <button
+                      type="button"
+                      disabled={busy || rejectionNoteInput.trim().length < 3}
+                      onClick={async () => {
+                        await callApi(
+                          {
+                            action: "rejectRequest",
+                            documentId: doc.id,
+                            rejectionNote: rejectionNoteInput.trim(),
+                          },
+                          "Permohonan surat ditolak beserta catatan alasan.",
+                        );
+                        setRejectingId(null);
+                        setRejectionNoteInput("");
+                      }}
+                      className="inline-flex min-h-9 items-center gap-1 rounded-xl bg-red-600 px-3 text-xs font-semibold text-white hover:bg-red-700 disabled:opacity-50"
+                    >
+                      Konfirmasi Tolak
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRejectingId(null);
+                        setRejectionNoteInput("");
+                      }}
+                      className="inline-flex min-h-9 items-center rounded-xl border border-slate-200 px-2.5 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+                    >
+                      Batal
+                    </button>
+                  </div>
                 )}
               </div>
             </div>
@@ -281,19 +337,32 @@ export function AdminDokumenManager({
                 Cek QR <ExternalLink className="h-3 w-3" />
               </Link>
               {doc.status === "DRAFT_REQUEST" && (
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() =>
-                    callApi(
-                      { action: "forwardToKepala", documentId: doc.id },
-                      "Permintaan surat diberi nomor resmi & diteruskan ke Kepala PKBM.",
-                    )
-                  }
-                  className="inline-flex min-h-9 items-center gap-1 rounded-xl bg-teal-700 px-3 text-xs font-semibold text-white hover:bg-teal-800"
-                >
-                  <Send className="h-3.5 w-3.5" /> Proses & Ajukan TTD
-                </button>
+                <>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() =>
+                      callApi(
+                        { action: "forwardToKepala", documentId: doc.id },
+                        "Permintaan surat diberi nomor resmi & diteruskan ke Kepala PKBM.",
+                      )
+                    }
+                    className="inline-flex min-h-9 items-center gap-1 rounded-xl bg-teal-700 px-3 text-xs font-semibold text-white hover:bg-teal-800"
+                  >
+                    <Send className="h-3.5 w-3.5" /> Proses & Ajukan TTD
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => {
+                      setRejectingId(doc.id);
+                      setRejectionNoteInput("");
+                    }}
+                    className="inline-flex min-h-9 items-center gap-1 rounded-xl border border-red-200 bg-red-50 px-3 text-xs font-semibold text-red-700 hover:bg-red-100"
+                  >
+                    <XCircle className="h-3.5 w-3.5" /> Tolak
+                  </button>
+                </>
               )}
               {doc.status === "VALID" && (
                 <button

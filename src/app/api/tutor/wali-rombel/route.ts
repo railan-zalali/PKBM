@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { getRomanMonth } from "@/lib/skk";
 
 const waliReportSchema = z.object({
   enrollmentId: z.string().min(1),
@@ -16,11 +17,13 @@ const waliReportSchema = z.object({
 });
 
 async function makeUniqueRaporCodes() {
-  const year = new Date().getFullYear();
+  const now = new Date();
+  const year = now.getFullYear();
+  const romanMonth = getRomanMonth(now);
   const count = await prisma.digitalDocument.count();
   const suffix = crypto.randomBytes(2).toString("hex").toUpperCase();
   return {
-    docNumber: `${String(count + 45).padStart(3, "0")}/PKBM-TM/RPR/XII/${year}`,
+    docNumber: `${String(count + 45).padStart(3, "0")}-${suffix}/PKBM-TM/RPR/${romanMonth}/${year}`,
     verifyCode: `TM-${year}-RAPOR-${String(count + 1).padStart(3, "0")}${suffix}`,
   };
 }
